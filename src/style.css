@@ -159,3 +159,21 @@ h2 { font-weight: 700; }
 .logo { font-weight: 700; }
 #minimap { border: 1px solid #ffffff22; background: #1b182099; }
 @media (pointer: coarse) { .gauge { transform: scale(.8); transform-origin: top right; height: 92px; } }
+
+/* Short screens (landscape phones, small windows): compact HUD so panels don't overlap. */
+@media (max-height: 560px) {
+  .hud-box { padding: 6px 10px; top: 8px; }
+  .hud-box.left { left: 8px; } .hud-box.right { right: 8px; }
+  .pos { font-size: 30px; }
+  .hud-box b { font-size: 16px; }
+  .small-line { display: none; }
+  .gauge { transform: scale(.62); transform-origin: top right; height: 72px; width: 132px; }
+  .rival { font-size: 11px; margin-top: -4px; }
+  .drift-meter { width: 80px; }
+  #minimap, .touch ~ #minimap { width: 96px !important; height: 96px !important; top: auto !important; bottom: 8px !important; right: 8px; }
+  #countdown { font-size: 90px; }
+  #banner { font-size: 26px; }
+}
+@media (max-height: 560px) and (pointer: coarse) {
+  #minimap { right: 50% !important; transform: translateX(50%); bottom: 8px !important; } /* between the touch controls */
+}
