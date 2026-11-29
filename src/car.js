@@ -9,12 +9,12 @@ import { placeModel } from './assets.js';
 export const CARS = {
   mnki: {
     name: 'Mnki', color: '#e0342f', paint: 0xd8231f, accent: 0xf2b632, rim: 0xf2b632,
-    glb: 'cars/mnki-car.glb', glbLength: 4.2, glbRotationY: 0, glbHasDriver: false,
+    glb: 'cars/mnki-car.glb', glbLength: 3.4, glbRotationY: Math.PI, glbHasDriver: true, // Tripo3D model, Mnki at the wheel
     driver: 'cast/mnki.glb', emblem: 'M',
   },
   swan: {
     name: 'Swan', color: '#f6f1ea', paint: 0xf7f3ee, accent: 0xf27aa6, rim: 0xf2c94c,
-    glb: 'cars/swan-car.glb', glbLength: 4.2, glbRotationY: 0, glbHasDriver: false,
+    glb: 'cars/swan-car.glb', glbLength: 4.0, glbRotationY: Math.PI, glbHasDriver: true, // Tripo3D model, Swan at the wheel
     driver: 'cast/swan.glb', emblem: 'S',
   },
 };
@@ -29,7 +29,11 @@ export async function createCar(id) {
   car.userData = { wheels: [], wheelRadius: WHEEL_R, body, pitch: 0, roll: 0, lights: null };
 
   const glb = await placeModel(cfg.glb, { size: cfg.glbLength });
-  if (glb) { glb.rotation.y = cfg.glbRotationY; body.add(glb); } else buildKart(car, body, id, cfg);
+  if (glb) {
+    glb.rotation.y = cfg.glbRotationY; body.add(glb);
+    car.userData.tall = true;
+    car.userData.lights = glbExtras(body, cfg);
+  } else buildKart(car, body, id, cfg);
 
   if (!glb || !cfg.glbHasDriver) {
     const driver = await placeModel(cfg.driver, { height: 1.5 });
@@ -141,6 +145,20 @@ function buildKart(car, body, id, cfg) {
     car.userData.wheels.push({ wheel: steerG, spin, front });
   }
   car.userData.lights = { brake: brakeMat, flames };
+}
+
+/** Boost flames and brake lights for the Tripo models (which have neither). */
+function glbExtras(body, cfg) {
+  const flameMat = new THREE.MeshBasicMaterial({ color: 0xffa23a, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
+  flameMat.color.multiplyScalar(4);
+  const flames = [];
+  for (const x of [-0.3, 0.3]) {
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.8, 10, 1, true), flameMat);
+    flame.geometry.translate(0, 0.4, 0); flame.rotation.x = Math.PI / 2 - 0.2; flame.position.set(x, 0.55, cfg.glbLength / 2 - 0.1); flame.visible = false;
+    body.add(flame); flames.push(flame);
+  }
+  const brake = new THREE.MeshStandardMaterial({ color: 0xff2a2a, emissive: 0xff1010, emissiveIntensity: 0, transparent: true, opacity: 0 });
+  return { brake, flames };
 }
 
 function tyreGeometry(r, w) {

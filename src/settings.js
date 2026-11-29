@@ -7,6 +7,9 @@ export const DEFAULTS = {
   camera: 'chase',   // chase | close
   laps: 3,
   showFps: false,
+  since: '',          // our special date (YYYY-MM-DD)
+  note: '',           // my love note, shown on banners in my sweetheart's race
+  mode: 'race',       // race | together
 };
 
 export function loadSettings() {

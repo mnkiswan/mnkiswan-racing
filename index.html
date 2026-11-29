@@ -3,25 +3,27 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#e0342f">
+  <meta name="theme-color" content="#ff5c8a">
   <title>MNKISWAN Racing</title>
-  <meta name="description" content="MNKISWAN Racing: Mnki vs Swan kart racing in your browser. Race a friend online or the CPU on three tracks.">
+  <meta name="description" content="MNKISWAN Racing: a romantic kart race for two. Mnki and Swan race, flirt and drive together through cherry blossoms, sunsets and lantern festivals.">
 </head>
 <body>
   <div id="app"></div>
 
   <!-- Title -->
   <section id="menu" class="screen title-bg">
-    <h1 class="logo">MNKISWAN <span>Racing</span></h1>
+    <div class="title-block">
+      <h1 class="logo">MNKISWAN <span>a love race</span></h1>
+      <p class="couple-line" id="couple-line">Mnki ♥ Swan</p>
+    </div>
     <div class="panel menu-panel">
       <div class="row">
-        <button class="big" id="btn-host" data-sfx>Host online race</button>
-        <button class="big" id="btn-join" data-sfx>Join with code</button>
+        <button class="big" id="btn-host" data-sfx>💌 Invite your sweetheart</button>
+        <button class="big alt" id="btn-join" data-sfx>💞 Join with a code</button>
       </div>
       <div class="row">
-        <button id="btn-cpu" data-sfx>Race vs CPU</button>
-        <button id="btn-trial" data-sfx>Time trial</button>
-        <button id="btn-settings" data-sfx>⚙ Settings</button>
+        <button id="btn-cpu" data-sfx>Play here with the CPU</button>
+        <button id="btn-settings" data-sfx>⚙ Settings &amp; our story</button>
       </div>
       <p class="loading" id="loading">Loading…</p>
     </div>
@@ -29,8 +31,8 @@
 
   <!-- Car select -->
   <section id="select" class="screen title-bg hidden">
-    <h2>Choose your racer</h2>
-    <p class="sub" id="select-sub">Your friend gets the other car.</p>
+    <h2>Who's driving?</h2>
+    <p class="sub" id="select-sub">Your sweetheart gets the other car.</p>
     <div class="cards">
       <button class="card mnki" data-car="mnki" data-sfx><img alt="" data-art="mnki-card"><span>Mnki</span></button>
       <button class="card swan" data-car="swan" data-sfx><img alt="" data-art="swan-card"><span>Swan</span></button>
@@ -38,9 +40,27 @@
     <button class="back" data-sfx>Back</button>
   </section>
 
+  <!-- Mode select -->
+  <section id="modes" class="screen title-bg hidden">
+    <h2>What kind of date?</h2>
+    <div class="mode-cards">
+      <button class="mode-card" data-mode="race" data-sfx>
+        <div class="mode-icon">🏁💋</div>
+        <h3>Love Race</h3>
+        <p>Race each other! Grab love boxes for kisses, rose petals, cupid's arrows and hugs. Winner gets bragging rights.</p>
+      </button>
+      <button class="mode-card" data-mode="together" data-sfx>
+        <div class="mode-icon">💞</div>
+        <h3>Together</h3>
+        <p>Drive side by side through the scenery. Stay close to fill your love meter, draft each other, collect hearts.</p>
+      </button>
+    </div>
+    <button class="back" data-sfx>Back</button>
+  </section>
+
   <!-- Track select -->
   <section id="tracks" class="screen title-bg hidden">
-    <h2>Choose a track</h2>
+    <h2>Where shall we go?</h2>
     <div class="track-cards" id="track-cards"></div>
     <div class="panel laps-panel">
       <span>Laps</span>
@@ -51,19 +71,19 @@
 
   <section id="lobby" class="screen title-bg hidden">
     <div class="panel">
-      <h2>Your room code</h2>
+      <h2>Your date code</h2>
       <div class="code" id="room-code">-----</div>
       <p class="sub" id="lobby-track"></p>
-      <p class="sub">Send your friend this code or the invite link.</p>
+      <p class="sub">Send your sweetheart this code or the invite link.</p>
       <button id="btn-copy">Copy invite link</button>
-      <p class="status" id="lobby-status">Waiting for your friend to join…</p>
+      <p class="status" id="lobby-status">Waiting for your sweetheart…</p>
       <button class="back" data-sfx>Cancel</button>
     </div>
   </section>
 
   <section id="join" class="screen title-bg hidden">
     <div class="panel">
-      <h2>Join a race</h2>
+      <h2>Join your sweetheart</h2>
       <input id="join-code" maxlength="5" placeholder="CODE" autocomplete="off" spellcheck="false">
       <button class="big" id="btn-join-go" data-sfx>Join</button>
       <p class="status" id="join-status"></p>
@@ -75,6 +95,12 @@
   <section id="settings" class="screen dim hidden">
     <div class="panel settings-panel">
       <h2>Settings</h2>
+      <fieldset class="story">
+        <legend>💕 Our story</legend>
+        <label class="setting"><span>Our special date</span><input type="date" id="set-since"></label>
+        <label class="setting col"><span>My love note <small>(shown on banners in my sweetheart's race)</small></span>
+          <input type="text" id="set-note" maxlength="48" placeholder="You make my heart race 💗"></label>
+      </fieldset>
       <label class="setting"><span>Music</span><input type="range" id="set-music" min="0" max="1" step="0.05"></label>
       <label class="setting"><span>Sound effects</span><input type="range" id="set-sfx" min="0" max="1" step="0.05"></label>
       <div class="setting"><span>Graphics</span>
@@ -85,17 +111,17 @@
       </div>
       <label class="setting"><span>Show FPS &amp; ping</span><input type="checkbox" id="set-fps"></label>
       <details class="help-box">
-        <summary>Controls</summary>
-        <p><b>W / ↑</b> accelerate · <b>S / ↓</b> brake &amp; reverse · <b>A D / ← →</b> steer<br>
-        <b>Space</b> handbrake: hold it while steering to <b>drift</b>, release after a long drift for a <b>mini-turbo</b><br>
-        <b>R</b> back on the road · <b>Esc / P</b> pause. Orange chevrons on the road are <b>boost pads</b>.</p>
+        <summary>How to play</summary>
+        <p><b>W / ↑</b> go · <b>S / ↓</b> brake · <b>A D / ← →</b> steer · <b>Space</b> drift (hold through a corner, let go for a mini-turbo)<br>
+        <b>E / Shift</b> use your power-up · <b>1 2 3 4</b> send ❤️ 😘 😉 🌹 · <b>R</b> back on the road · <b>Esc</b> pause<br>
+        <b>Love boxes</b> 🎁 give power-ups: 💋 a homing kiss spins your sweetheart, 🌹 petals make them slide, 💘 cupid's arrow boosts you, 🤗 a hug pulls you to them.<br>
+        <b>Together:</b> stay close to fill the love meter; drive side by side to "hold hands"; draft behind each other for extra speed.</p>
       </details>
       <details class="help-box">
         <summary>Credits</summary>
-        <p>3D scenery: Quaternius &amp; Kenney (CC0), via MNKISWAN Meadow.<br>
-        Music (CC0): Memoraphile ("Beary Fishy Menu Screen", "Gone Fishin'"), Komiku ("Down the River"),
-        RandomMind ("Medieval: Minstrel Dance"), from OpenGameArt.org.<br>
-        Art: made with Canva. Game by MNKISWAN Studio.</p>
+        <p>Karts: generated with Tripo3D from Canva art. Scenery: Quaternius &amp; Kenney (CC0), via MNKISWAN Meadow.<br>
+        Music (CC0, OpenGameArt): Zane Little Music ("Apple Cider" course themes), Djaro ("Ice Cream Date"), Joth ("Next to You").<br>
+        Font: Fredoka (OFL). Made with love by MNKISWAN Studio.</p>
       </details>
       <button class="big" id="btn-settings-done" data-sfx>Done</button>
     </div>
@@ -106,20 +132,26 @@
       <h2>Paused</h2>
       <p class="sub" id="pause-note"></p>
       <button class="big" id="btn-resume" data-sfx>Resume</button>
-      <button id="btn-restart" data-sfx>Restart race</button>
+      <button id="btn-restart" data-sfx>Restart</button>
       <button id="btn-pause-settings" data-sfx>⚙ Settings</button>
       <button id="btn-quit" data-sfx>Quit to menu</button>
     </div>
   </section>
 
-  <section id="results" class="screen dim hidden">
-    <div class="panel">
+  <!-- Finale overlay (results + memory) -->
+  <section id="results" class="screen finale hidden">
+    <div class="panel finale-panel">
       <h2 id="result-title">Finished!</h2>
       <div id="result-lines"></div>
-      <button class="big" id="btn-rematch" data-sfx>Race again</button>
-      <button id="btn-change-track" data-sfx>Change track</button>
+      <div class="row">
+        <button class="big" id="btn-memory" data-sfx>📸 Save memory</button>
+        <button class="big alt" id="btn-rematch" data-sfx>Again!</button>
+      </div>
+      <div class="row">
+        <button id="btn-change-track" data-sfx>Another place</button>
+        <button id="btn-menu" data-sfx>Menu</button>
+      </div>
       <p class="status" id="result-status"></p>
-      <button id="btn-menu" data-sfx>Back to menu</button>
     </div>
   </section>
 
@@ -132,7 +164,7 @@
       <div class="pos" id="hud-pos">1st</div>
       <div><span class="label">Lap</span> <b id="hud-lap">1/3</b></div>
       <div><span class="label">Time</span> <b id="hud-time">0:00.00</b></div>
-      <div class="small-line"><span class="label">Best lap</span> <span id="hud-best">–</span></div>
+      <div class="small-line"><span class="label">Hearts</span> <b id="hud-hearts">0</b> <span class="label">· Best lap</span> <span id="hud-best">–</span></div>
     </div>
     <div class="hud-box right">
       <div class="gauge">
@@ -145,6 +177,11 @@
       </div>
       <div class="rival" id="hud-rival"></div>
       <div class="drift-meter" id="drift-meter"><i></i></div>
+    </div>
+    <div id="love-meter" class="hidden"><div class="love-fill" id="love-fill"></div><span id="love-text">💞 0%</span><em id="love-bonus"></em></div>
+    <button id="item-slot" class="hidden" data-touch="item" aria-label="Use power-up"><span id="item-icon"></span><small id="item-key">E</small></button>
+    <div id="emotes">
+      <button data-emote="0" title="1">❤️</button><button data-emote="1" title="2">😘</button><button data-emote="2" title="3">😉</button><button data-emote="3" title="4">🌹</button>
     </div>
     <button class="pause-btn" id="btn-pause" aria-label="Pause">❚❚</button>
     <button class="respawn-btn" data-touch="respawn" aria-label="Back on track">↺</button>

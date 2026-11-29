@@ -177,3 +177,82 @@ h2 { font-weight: 700; }
 @media (max-height: 560px) and (pointer: coarse) {
   #minimap { right: 50% !important; transform: translateX(50%); bottom: 8px !important; } /* between the touch controls */
 }
+
+/* ===================== Romantic theme ===================== */
+:root { --rose: #ff5c8a; --rose-dark: #c2185b; --blush: #ffe3ec; --cream: #fffaf4; --gold: #ffcf5c; }
+button.big { background: linear-gradient(135deg, #ff6f9a, #ff4778); color: #fff; box-shadow: 0 4px 0 #b3134a, 0 8px 22px #ff4f8b55; }
+button.big.alt { background: linear-gradient(135deg, #ffb36b, #ff7a59); box-shadow: 0 4px 0 #b8532f, 0 8px 22px #ff8a5955; }
+button { background: #fff4f7; box-shadow: 0 3px 0 #e8a6bb; color: #6a2440; }
+button:active { box-shadow: 0 1px 0 #e8a6bb; }
+.panel { background: #fffaf6ee; border: 2px solid #ffd3e1; }
+.logo { text-shadow: 0 4px 0 #ff5c8a, 0 8px 0 #b3134a, 0 14px 28px #0006; }
+.logo span { font-size: .42em; color: #ffe08a; letter-spacing: 4px; text-transform: lowercase; font-style: italic; }
+.title-block { text-align: center; }
+.couple-line { margin: 10px 0 0; color: #fff; font-size: clamp(18px, 2.4vw, 26px); font-weight: 600; text-shadow: 0 2px 10px #000a; }
+.couple-line b { color: #ffd1e0; }
+.seg button.on { background: var(--rose); }
+.code { color: var(--rose); }
+h2 { color: var(--rose-dark); }
+
+.mode-cards { display: flex; gap: 22px; flex-wrap: wrap; justify-content: center; }
+.mode-card { width: min(320px, 90vw); padding: 22px; text-align: left; border-radius: 24px; border: 4px solid #fff; background: linear-gradient(160deg, #fff7fa, #ffe1ea);
+  box-shadow: 0 12px 30px #0004; display: flex; flex-direction: column; gap: 8px; }
+.mode-card h3 { margin: 0; font-size: 26px; color: var(--rose-dark); }
+.mode-card p { margin: 0; font-weight: 500; font-size: 15px; line-height: 1.4; color: #6a4452; }
+.mode-icon { font-size: 44px; }
+.mode-card:hover { transform: translateY(-5px) rotate(.5deg); }
+
+.story { border: 2px dashed #ffb3c9; border-radius: 16px; padding: 10px 14px 14px; display: flex; flex-direction: column; gap: 10px; }
+.story legend { font-weight: 700; color: var(--rose-dark); padding: 0 6px; }
+.setting.col { flex-direction: column; align-items: stretch; }
+.setting small { font-weight: 500; opacity: .7; }
+.setting input[type=text], .setting input[type=date] { font: inherit; padding: 8px 10px; border: 2px solid #ffc8d8; border-radius: 10px; background: #fff; }
+
+/* love meter (Together) */
+#love-meter { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); width: min(360px, 46vw); height: 30px; margin-top: 46px;
+  background: #2a1d26c9; border-radius: 16px; border: 2px solid #ffffff55; overflow: hidden; }
+.love-fill { position: absolute; inset: 0 auto 0 0; width: 0; background: linear-gradient(90deg, #ff8fb3, #ff3d7f); transition: width .2s; box-shadow: 0 0 18px #ff4f8b; }
+#love-text { position: relative; display: block; text-align: center; line-height: 26px; font-weight: 700; color: #fff; text-shadow: 0 1px 3px #000; }
+#love-bonus { position: absolute; right: 10px; top: 4px; font-style: normal; font-size: 13px; color: #ffe08a; font-weight: 700; }
+
+/* power-up slot */
+#item-slot { position: absolute; left: 14px; top: 150px; width: 86px; height: 86px; border-radius: 22px; pointer-events: auto;
+  background: radial-gradient(circle at 50% 35%, #fff, #ffd6e4); border: 3px solid #fff; box-shadow: 0 0 0 3px var(--rose), 0 8px 24px #ff4f8b88;
+  display: flex; align-items: center; justify-content: center; animation: glow 1s ease-in-out infinite alternate; }
+#item-icon { font-size: 46px; line-height: 1; }
+#item-key { position: absolute; bottom: 4px; right: 8px; font-size: 12px; font-weight: 700; color: var(--rose-dark); }
+@keyframes glow { to { box-shadow: 0 0 0 3px var(--rose), 0 0 26px #ff4f8bcc; } }
+
+/* emotes */
+#emotes { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 8px; pointer-events: auto; }
+#emotes button { width: 46px; height: 46px; padding: 0; border-radius: 50%; font-size: 24px; background: #2a1d26b0; box-shadow: none; border: 2px solid #ffffff44; }
+#emotes button:hover { transform: scale(1.15); }
+
+/* finale */
+.finale { justify-content: flex-end; padding-bottom: 4vh; background: linear-gradient(#0000 55%, #0007); }
+.finale-panel { background: #fffaf6e6; min-width: min(440px, 94vw); }
+#result-title { font-size: 34px; }
+#result-lines .score { font-size: 22px; color: var(--rose-dark); font-weight: 700; }
+#banner { text-shadow: 0 4px 0 #c2185b, 0 8px 20px #0007; }
+#countdown { -webkit-text-stroke: 4px #b3134a; text-shadow: 0 8px 0 #b3134a, 0 16px 40px #000a; }
+
+@media (pointer: coarse) {
+  #item-slot { top: auto; bottom: 110px; left: auto; right: 16px; width: 72px; height: 72px; }
+  #emotes { bottom: auto; top: 58px; }
+  #emotes button { width: 38px; height: 38px; font-size: 19px; }
+  #love-meter { margin-top: 96px; }
+}
+@media (max-height: 560px) {
+  #item-slot { top: 100px; width: 64px; height: 64px; } #item-icon { font-size: 34px; }
+  #love-meter { margin-top: 40px; height: 24px; } #love-text { line-height: 20px; font-size: 13px; }
+  #emotes button { width: 36px; height: 36px; font-size: 18px; }
+}
+
+/* finale: compact card at the bottom so the couple stays in view */
+.finale { justify-content: flex-end; align-items: center; padding: 0 12px 2vh; }
+.finale-panel { min-width: 0; width: min(520px, 94vw); padding: 14px 18px; gap: 8px; }
+.finale-panel h2 { font-size: 26px; }
+#result-lines { font-size: 15px; line-height: 1.45; }
+#result-lines .score { font-size: 18px; }
+.finale-panel .row { gap: 8px; }
+.finale-panel button.big { font-size: 16px; padding: 10px 16px; }

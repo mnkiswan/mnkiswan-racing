@@ -3,10 +3,11 @@ import { assetUrl } from './assets.js';
 // Music: CC0 tracks from MNKISWAN Meadow (public/assets/audio/music/CREDITS.md).
 // SFX: MNKISWAN Meadow's own generated sounds. Engine and tyre sounds are synthesised here.
 const SFX = ['duel_start', 'duel_win', 'fanfare', 'bonk', 'click', 'hover', 'coin', 'levelup', 'achievement', 'pop', 'poof'];
+let musicIntroDone = null;
 
 const probe = document.createElement('audio');
 const ogg = probe.canPlayType('audio/ogg; codecs="vorbis"') !== '';
-const musicExt = ogg ? 'ogg' : 'm4a', sfxExt = ogg ? 'ogg' : 'wav';
+const sfxExt = ogg ? 'ogg' : 'wav'; // music is MP3 (plays everywhere)
 
 let ctx = null, master, sfxGain, musicGain, noiseBuf = null;
 const buffers = {};
@@ -42,11 +43,13 @@ export function setVolumes(v) {
   if (musicGain) musicGain.gain.value = volumes.music; else music.volume = volumes.music;
 }
 
-/** Crossfades to a music track by name (null = silence). */
-export function playMusic(name) {
-  if (name === musicName) return;
-  musicName = name;
+/** Crossfades to a music track by name (null = silence). `intro` plays once first, then `name` loops. */
+export function playMusic(name, intro = null) {
+  const key = `${intro || ''}>${name}`;
+  if (key === musicName) return;
+  musicName = key;
   clearInterval(musicFade);
+  music.onended = null;
   let v = 1;
   const target = () => (musicGain ? 1 : volumes.music);
   musicFade = setInterval(() => {
@@ -54,9 +57,8 @@ export function playMusic(name) {
     if (v > 0) return;
     clearInterval(musicFade);
     if (!name) { music.pause(); return; }
-    music.src = assetUrl(`audio/music/${name}.${musicExt}`);
-    music.volume = target();
-    if (ctx) music.play().catch(() => {});
+    const start = (file, loop) => { music.loop = loop; music.src = assetUrl(`audio/music/${file}.mp3`); music.volume = target(); if (ctx) music.play().catch(() => {}); };
+    if (intro) { start(intro, false); music.onended = () => { if (musicName === key) start(name, true); }; } else start(name, true);
   }, 40);
 }
 

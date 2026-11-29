@@ -1,26 +1,35 @@
 # MNKISWAN Racing
 
-A kart racer in the browser: **Mnki vs Swan**, online with a friend or against the CPU, on three
-tracks built from MNKISWAN Meadow scenery.
-
-**Play:** https://mnkiswan.github.io/mnkiswan-racing/
+A romantic kart race for two in the browser: **Mnki ♥ Swan**. Race each other with love power-ups,
+or go on a drive *together* through cherry blossoms, a sunset beach, a lantern festival and around Heart Lake.
 
 ## Modes
 
-- **Host online race / Join with code:** two players, Mnki vs Swan, each on their own device.
-  The host picks the track and lap count; the friend joins with the 5-letter code or invite link.
-- **Race vs CPU:** you against the computer driving the other car.
-- **Time trial:** lap the track alone and beat your best lap (saved in your browser).
+- **Love Race:** race each other. Love boxes 🎁 give power-ups: 💋 a homing kiss (spins your sweetheart),
+  🌹 rose petals (they slide), 💘 cupid's arrow (boost), 🤗 hug magnet (pulls you to them).
+- **Together:** a co-op date. Stay close to fill the shared love meter, drive side by side to "hold hands",
+  draft behind each other for extra speed, and collect hearts.
+
+Play **online** (one invites with a 5-letter code or link, the other joins and gets the other kart) or
+**here with the CPU** (it races you, or drives beside you in Together mode).
+
+Every race ends with a little scene of the two of you under a heart arbor with fireworks, and
+**📸 Save memory** saves it as a polaroid with your names, the place and the date.
+
+## Our story
+
+Settings → *Our story*: set your special date (the title shows how many days you've been together, and
+the game celebrates on your anniversary) and write a love note. Your note appears on the banners along the
+road in your sweetheart's race.
 
 ## Tracks
 
 | Track | Feel |
 |---|---|
-| Meadow Loop | Sunny farmland, windmills and orchards. Fast and flowing. |
-| Seaside Sprint | Sunset along the harbour, boats on the water. Long straight, tight hairpin. |
-| Village Twilight | Lantern-lit village at dusk. Technical and twisty. |
-
-Each has boost pads (orange chevrons), 1/3/5 lap races and its own music.
+| Cherry Blossom Lane | Golden afternoon, falling petals, rose arches over the road. |
+| Sunset Beach | Sunset over the sea, boats, swing benches by the shore. |
+| Lantern Festival | Dusk, glowing arches, sky lanterns rising, fireworks. |
+| Heart Lake | A heart-shaped lap around a lake with a gazebo on the island. |
 
 ## How online play works
 
@@ -54,6 +63,8 @@ Without these variables the game still works, but only for players whose network
 | Brake / reverse | S / ↓ | ▼ |
 | Steer | A D / ← → | ◀ ▶ |
 | Drift (handbrake) | Space | Drift |
+| Use power-up | E / Shift | 🎁 button |
+| Emotes ❤️ 😘 😉 🌹 | 1 2 3 4 | emote bar |
 | Back on the road | R | ↺ |
 | Pause | Esc / P | ❚❚ |
 
@@ -95,14 +106,15 @@ redeploys GitHub Pages (`.github/workflows/deploy.yml`).
 
 ## Assets
 
-- **Cars:** placeholder Mnki and Swan karts built in code, until you add Tripo3D / Hyper3D models.
-  See [docs/car-models.md](docs/car-models.md) for prompts, file names and export settings.
-- **Drivers:** `public/assets/cast/mnki.glb` and `swan.glb` from MNKISWAN Meadow.
+- **Karts:** Mnki and Swan in their karts, generated with Tripo3D from the Canva card art, retopologised to
+  ~20k triangles and compressed (`public/assets/cars/`, under 1 MB each). See [docs/car-models.md](docs/car-models.md).
+  If the files are missing the game falls back to procedural karts.
+- **Characters (finale):** `public/assets/cast/mnki.glb` and `swan.glb` from MNKISWAN Meadow.
 - **Scenery:** trees, buildings and props from MNKISWAN Meadow (CC0 packs by Quaternius and Kenney,
   see `public/assets/models/CREDITS.md`).
 - **Art:** title screen and character cards made with Canva (`public/assets/art/`).
-- **Music:** CC0 tracks by Memoraphile, Komiku and RandomMind from OpenGameArt.org, via MNKISWAN Meadow
-  (`public/assets/audio/music/CREDITS.md`). Sound effects are MNKISWAN Meadow's own; engine and tyre
+- **Music:** CC0 tracks from OpenGameArt.org: Zane Little Music ("Apple Cider" course themes), Djaro
+  ("Ice Cream Date"), Joth ("Next to You") (`public/assets/audio/music/CREDITS.md`). Sound effects are MNKISWAN Meadow's own; engine and tyre
   sounds are synthesised in the browser.
 
 ## Code map
@@ -118,7 +130,9 @@ redeploys GitHub Pages (`.github/workflows/deploy.yml`).
 | `src/scenery.js` | Places Meadow models (instanced, chunked for culling); water, lanterns, colliders |
 | `src/car.js` | Car config (`CARS`), GLB loading with placeholder fallback, drivers |
 | `src/driving.js` | Arcade physics: grip and sliding, drift + mini-turbo, boosts, bumps, respawn |
-| `src/ai.js` | CPU driver |
+| `src/ai.js` | CPU driver (racer or Together partner) |
+| `src/romance.js` | Hearts, love boxes, power-up effects, emotes, petals, sky lanterns, fireworks |
+| `src/finale.js` | End scene and the memory photo |
 | `src/race.js` | Lap counting with checkpoints, time formatting |
 | `src/audio.js` | Music, sound effects, synthesised engine and tyre sounds |
 | `src/effects.js` | Dust, drift smoke, boost particles, skid marks |

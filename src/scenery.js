@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { placeModel } from './assets.js';
 import { ROAD_WIDTH } from './track.js';
-import { createTerrain } from './terrain.js';
+import { createTerrain, pointInPoly } from './terrain.js';
 
 /**
  * Adds a track's environment to `group`: ground, water, landmarks, trees and props.
@@ -17,8 +17,9 @@ export async function createScenery(group, track, def, quality) {
 
   let seed = 7; const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647); // same layout for both players
   const inWater = (z, r) => env.water && z - r < env.sand.z + 4;
+  const inLake = (x, z) => env.__lake && pointInPoly(x, z, env.__lake.poly);
   const clearOfRoad = (x, z, r) => {
-    if (inWater(z, r)) return false;
+    if (inWater(z, r) || inLake(x, z)) return false;
     for (const p of track.pts) if ((p.x - x) ** 2 + (p.z - z) ** 2 < (ROAD_WIDTH / 2 + 3 + r) ** 2) return false;
     return colliders.every((c) => (c.x - x) ** 2 + (c.z - z) ** 2 > (c.r + r + 1) ** 2);
   };
@@ -37,6 +38,22 @@ export async function createScenery(group, track, def, quality) {
     colliders.push({ x, z, r: size * 0.42 });
     const y = groundY(x, z) - 0.6; // sink a little so slopes don't show gaps under the walls
     jobs.push(placeModel(`models/${path}.glb`, { size }).then((m) => { if (m) { m.position.set(x, y, z); m.rotation.y = face; group.add(m); } }));
+  }
+  // Romantic arches spanning the road (rose arches, heart arbors, arbors of lights).
+  for (const [path, t] of def.arches || []) {
+    const i = Math.floor(t * track.N) % track.N, p = track.pts[i], n = track.normals[i];
+    for (const side of [-1, 1]) colliders.push({ x: p.x + n.x * side * (ROAD_WIDTH / 2 + 2.2), z: p.z + n.z * side * (ROAD_WIDTH / 2 + 2.2), r: 0.9 });
+    jobs.push(placeModel(`models/${path}.glb`, { size: ROAD_WIDTH + 5 }).then((m) => {
+      if (!m) return; m.position.copy(p); m.rotation.y = Math.atan2(-n.z, n.x);
+      // Some arches stand on a deck: sink it below the road so karts don't drive over a platform.
+      if (path.includes('arbor_of_lights')) m.position.y -= 0.75;
+      group.add(m);
+    }));
+  }
+  // Island in the lake (Heart Lake).
+  if (def.island && env.__lake) {
+    const [path, size] = def.island, L = env.__lake;
+    jobs.push(placeModel(`models/${path}.glb`, { size }).then((m) => { if (m) { m.position.set(L.cx, 0.45, L.cz); group.add(m); } }));
   }
   for (const [x, z] of def.boats || []) {
     const rot = rand() * 6, phase = rand() * 6;
@@ -74,10 +91,10 @@ export async function createScenery(group, track, def, quality) {
     const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,214,140,1)'); gr.addColorStop(0.25, 'rgba(255,170,70,0.55)'); gr.addColorStop(1, 'rgba(255,140,40,0)');
     g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(halos, 3));
-    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ map: new THREE.CanvasTexture(cv), size: 5.5, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xffffff }));
-    pts.material.color.multiplyScalar(1.6);
+    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ map: new THREE.CanvasTexture(cv), size: 3.2, transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xffffff }));
+    pts.material.color.multiplyScalar(1.3);
     group.add(pts);
-    animated.push((t) => { pts.material.size = 5.5 + Math.sin(t * 7) * 0.12; });
+    animated.push((t) => { pts.material.size = 3.2 + Math.sin(t * 7) * 0.08; });
   }
   jobs.push(buildInstances(group, placements));
 
@@ -88,8 +105,9 @@ export async function createScenery(group, track, def, quality) {
       animated.push((t) => { m.position.y = by + Math.sin(t * 0.4 + phase) * 1.5; });
     }));
   }
+  const banners = createNoteBanners(group, track, def, groundY, colliders);
   await Promise.all(jobs);
-  return { colliders, update: (t) => { for (const f of animated) f(t); } };
+  return { colliders, update: (t) => { for (const f of animated) f(t); }, setNotes: banners.setNotes };
 }
 
 /**
@@ -124,4 +142,53 @@ async function buildInstances(group, placements) {
       group.add(inst);
     }
   }));
+}
+
+/**
+ * Love-note banners: a pink-framed board on two posts beside the road, angled toward drivers.
+ * setNotes(['...', '...']) repaints them (the partner's note arrives over the network).
+ */
+function createNoteBanners(group, track, def, groundY, colliders) {
+  const boards = [];
+  const postMat = new THREE.MeshStandardMaterial({ color: 0xf6efe6, roughness: 0.6 });
+  for (const t of def.notes || []) {
+    const i = Math.floor(t * track.N) % track.N, p = track.pts[i], n = track.normals[i], tg = track.tangents[i];
+    const side = -1, d = ROAD_WIDTH / 2 + 5.5;
+    const x = p.x + n.x * side * d, z = p.z + n.z * side * d, y = groundY(x, z);
+    const g = new THREE.Group(); g.position.set(x, y, z);
+    // Face the oncoming cars, turned 35° toward the road.
+    g.rotation.y = Math.atan2(-tg.x, -tg.z) + side * 0.6; // painted (+Z) face toward the approaching karts
+    const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 384;
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+    const board = new THREE.Mesh(new THREE.BoxGeometry(9, 3.4, 0.25), [postMat, postMat, postMat, postMat, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: def.env.night ? 0.9 : 0.15 }), postMat]);
+    board.position.y = 4.4; board.castShadow = true; g.add(board);
+    for (const px of [-3.6, 3.6]) { const post = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 4.4, 8), postMat); post.position.set(px, 2.2, 0); post.castShadow = true; g.add(post); }
+    group.add(g); colliders.push({ x, z, r: 2.2 });
+    boards.push({ cv, tex });
+  }
+  function paint(b, text) {
+    const g = b.cv.getContext('2d'), W = b.cv.width, H = b.cv.height;
+    const grad = g.createLinearGradient(0, 0, W, H); grad.addColorStop(0, '#ff8fb8'); grad.addColorStop(1, '#ffc6a8');
+    g.fillStyle = grad; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#fff8f4'; roundRect(g, 22, 22, W - 44, H - 44, 36); g.fill();
+    g.fillStyle = '#ff5c8a'; for (const [hx, hy, s] of [[70, 70, 1.1], [W - 70, H - 70, 1.1], [W - 80, 64, 0.7], [76, H - 70, 0.7]]) heart(g, hx, hy, 26 * s);
+    g.fillStyle = '#c2185b'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    let size = 92; g.font = `700 ${size}px Fredoka, sans-serif`;
+    const lines = wrap(g, text, W - 200);
+    while (lines.length > 2 || lines.some((l) => g.measureText(l).width > W - 180)) { size -= 6; g.font = `700 ${size}px Fredoka, sans-serif`; lines.splice(0, lines.length, ...wrap(g, text, W - 200)); if (size < 40) break; }
+    lines.forEach((l, k) => g.fillText(l, W / 2, H / 2 + (k - (lines.length - 1) / 2) * size * 1.1));
+    b.tex.needsUpdate = true;
+  }
+  return { setNotes(texts) { boards.forEach((b, i) => paint(b, texts[i % texts.length] || '')); } };
+}
+function roundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+function heart(g, x, y, s) {
+  g.beginPath(); g.moveTo(x, y + s * 0.9);
+  g.bezierCurveTo(x - s * 1.6, y - s * 0.1, x - s * 0.7, y - s * 1.3, x, y - s * 0.45);
+  g.bezierCurveTo(x + s * 0.7, y - s * 1.3, x + s * 1.6, y - s * 0.1, x, y + s * 0.9); g.fill();
+}
+function wrap(g, text, max) {
+  const words = String(text).split(/\s+/), lines = []; let cur = '';
+  for (const w of words) { const t = cur ? `${cur} ${w}` : w; if (g.measureText(t).width > max && cur) { lines.push(cur); cur = w; } else cur = t; }
+  if (cur) lines.push(cur); return lines;
 }

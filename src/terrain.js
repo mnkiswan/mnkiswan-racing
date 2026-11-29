@@ -20,7 +20,43 @@ export function terrainHeight(x, z, d, env) {
   const r = Math.hypot(x, z);
   h += smooth(300, 520, r) * (30 + fbm(x * 0.0045 + 9, z * 0.0045) * 110);
   if (env.water) { const w = smooth(env.sand.z + 4, env.sand.z - 26, z); h = h * (1 - w) - w * 4; }
+  if (env.__lake) {
+    // Heart Lake: a basin inside the lake outline, with a small island in the middle.
+    const L = env.__lake, inside = pointInPoly(x, z, L.poly);
+    if (inside) {
+      const edge = polyEdgeDist(x, z, L.poly);
+      h = h * (1 - smooth(0, 10, edge)) - smooth(0, 10, edge) * 3;
+      const ri = Math.hypot(x - L.cx, z - L.cz);
+      if (ri < L.island + 6) h = Math.max(h, 0.6 - smooth(L.island - 3, L.island + 6, ri) * 3.6);
+    }
+  }
   return h;
+}
+export function pointInPoly(x, z, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, zi] = poly[i], [xj, zj] = poly[j];
+    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
+}
+function polyEdgeDist(x, z, poly) {
+  let best = Infinity;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [ax, az] = poly[j], [bx, bz] = poly[i], dx = bx - ax, dz = bz - az;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+    best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t));
+  }
+  return best;
+}
+/** Heart Lake outline: the track's own centre line shrunk towards the lake centre. */
+export function setupLake(track, env) {
+  if (!env.lake) { env.__lake = null; return null; }
+  const [cx, cz] = env.lake.center, s = env.lake.scale;
+  const poly = [];
+  for (let i = 0; i < track.N; i += 6) poly.push([cx + (track.pts[i].x - cx) * s, cz + (track.pts[i].z - cz) * s]);
+  env.__lake = { poly, cx, cz, island: env.lake.island };
+  return env.__lake;
 }
 
 /** Fast distance-to-road lookup on a grid hash (used while building the terrain mesh). */
@@ -40,6 +76,7 @@ function distanceField(track) {
 /** Builds the ground mesh (+ grass) into `group`. Returns heightAt(x, z, distToRoad). */
 export function createTerrain(group, track, def, quality) {
   const env = def.env, dist = distanceField(track);
+  const lake = setupLake(track, env);
   const SIZE = 1400, SEG = quality === 'low' ? 140 : 220;
   const geo = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG); geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position, colors = new Float32Array(pos.count * 3);
@@ -66,6 +103,7 @@ export function createTerrain(group, track, def, quality) {
   const heightAt = (x, z, d) => terrainHeight(x, z, d ?? dist(x, z), env);
   const update = [];
   if (env.water) update.push(addWater(group, env));
+  if (lake) update.push(addLake(group, env, lake));
   if (quality !== 'low') update.push(addGrass(group, track, env, heightAt, dist, quality === 'high' ? 9000 : 4000));
   return { heightAt, update: (t) => { for (const f of update) f(t); } };
 }
@@ -100,6 +138,16 @@ function noiseNormalMap() {
   const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
 }
 
+function addLake(group, env, lake) {
+  const shape = new THREE.Shape(lake.poly.map(([x, z]) => new THREE.Vector2(x, -z)));
+  shape.holes.push(new THREE.Path().absarc(lake.cx, -lake.cz, lake.island - 1, 0, Math.PI * 2, true));
+  const geo = new THREE.ShapeGeometry(shape, 24); geo.rotateX(-Math.PI / 2);
+  const nm = noiseNormalMap(); nm.repeat.set(0.05, 0.05);
+  const mat = new THREE.MeshPhysicalMaterial({ color: env.lake.color, roughness: 0.05, normalMap: nm, normalScale: new THREE.Vector2(0.3, 0.3), transparent: true, opacity: 0.9, clearcoat: 0.6, envMapIntensity: 1.3 });
+  const water = new THREE.Mesh(geo, mat); water.position.y = -0.35; water.userData.road = true; group.add(water);
+  return (t) => { nm.offset.set(t * 0.008, t * 0.013); };
+}
+
 // ---------- grass & flowers (instanced, swaying in the wind) ----------
 const windTime = { value: 0 };
 function addGrass(group, track, env, heightAt, dist, count) {
@@ -123,6 +171,7 @@ function addGrass(group, track, env, heightAt, dist, count) {
     const p = track.pts[i], n = track.normals[i];
     const x = p.x + n.x * side * off + (rand() - 0.5) * 3, z = p.z + n.z * side * off + (rand() - 0.5) * 3;
     if (env.water && z < env.sand.z + 8) continue;
+    if (env.__lake && pointInPoly(x, z, env.__lake.poly)) continue;
     const d = dist(x, z); if (d < ROAD_WIDTH / 2 + 1.6) continue;
     const key = `${Math.floor(x / 100)},${Math.floor(z / 100)}`;
     if (!chunks.has(key)) chunks.set(key, []);

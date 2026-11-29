@@ -13,17 +13,20 @@ const GRIP = 11, DRIFT_GRIP = 3.4, GRASS_GRIP = 5;
 export function createDriving(car, track, colliders) {
   let vx = 0, vz = 0, steer = 0, index = -1;
   let drifting = false, driftCharge = 0, boostTime = 0, stuckTime = 0, prevFwd = 0;
+  let spinTime = 0, slipTime = 0, pullTime = 0, pullX = 0, pullZ = 0, slipstream = 0;
   const out = { onRoad: true, drifting: false, boosting: false, bump: 0, boostStarted: false, turbo: 0, wrongWay: false, slip: 0, accel: 0, braking: false };
 
   function forward() { return [-Math.sin(car.rotation.y), -Math.cos(car.rotation.y)]; }
 
   function update(dt, input, enabled) {
+    // Spinning from a kiss: no control for a moment.
+    if (spinTime > 0) { spinTime -= dt; enabled = false; }
     const near = track.nearest(car.position, index); index = near.index;
     const onRoad = near.dist < ROAD_WIDTH / 2 + 1.1;
     const [fx, fz] = forward();
     let fwd = vx * fx + vz * fz;                    // speed along the car's nose
     let lx = vx - fx * fwd, lz = vz - fz * fwd;      // sideways slide
-    out.bump = 0; out.boostStarted = false; out.turbo = 0;
+    out.bump = 0; out.boostStarted = !!out.pendingBoost; out.pendingBoost = false; out.turbo = 0;
 
     const up = enabled && input.up, down = enabled && input.down, hand = enabled && input.brake;
     const want = enabled ? (input.left ? 1 : 0) - (input.right ? 1 : 0) : 0;
@@ -32,7 +35,7 @@ export function createDriving(car, track, colliders) {
     // Boost pads.
     if (enabled && track.onBoost(index, car.position) && boostTime < 0.9) { boostTime = 1.3; out.boostStarted = true; }
     const boosting = boostTime > 0; boostTime = Math.max(0, boostTime - dt);
-    const top = boosting ? BOOST_SPEED : onRoad ? MAX_SPEED : GRASS_MAX;
+    const top = (boosting ? BOOST_SPEED : onRoad ? MAX_SPEED : GRASS_MAX) + slipstream;
 
     if (boosting) fwd += 26 * dt;
     else if (up) fwd += ACCEL * (1 - Math.max(0, fwd) / (top * 1.05)) * dt;
@@ -57,12 +60,16 @@ export function createDriving(car, track, colliders) {
     // Velocity keeps its world direction while the nose turns; grip then bleeds off the sideways part.
     vx = fx * fwd + lx; vz = fz * fwd + lz;
     car.rotation.y += steer * STEER * turnGrip * Math.sign(fwd || 1) * dt * (drifting ? 1.3 : 1);
-    const grip = drifting ? DRIFT_GRIP : onRoad ? GRIP : GRASS_GRIP;
+    const grip = slipTime > 0 ? 1.2 : drifting ? DRIFT_GRIP : onRoad ? GRIP : GRASS_GRIP;
+    if (slipTime > 0) { slipTime -= dt; car.rotation.y += Math.sin(slipTime * 18) * dt * 2.2; }
+    if (spinTime > 0) { car.rotation.y += 11 * dt; }
     const keep = Math.exp(-grip * dt);
     const [nfx, nfz] = forward();
     const nf = vx * nfx + vz * nfz;
     lx = (vx - nfx * nf) * keep; lz = (vz - nfz * nf) * keep;
     vx = nfx * nf + lx; vz = nfz * nf + lz;
+    if (pullTime > 0) { pullTime -= dt; vx += pullX * 16 * dt; vz += pullZ * 16 * dt; }
+    if (spinTime > 0) { vx *= Math.exp(-2.2 * dt); vz *= Math.exp(-2.2 * dt); }
     car.position.x += vx * dt; car.position.z += vz * dt;
 
     // Bump off trees and buildings: push out, lose speed, bounce a little.
@@ -110,7 +117,7 @@ export function createDriving(car, track, colliders) {
     get steer() { return steer; },
     place(pos, heading) {
       car.position.copy(pos); car.position.y = 0.02; car.rotation.set(0, heading, 0);
-      vx = vz = steer = 0; index = -1; drifting = false; driftCharge = 0; boostTime = 0; stuckTime = 0; prevFwd = 0;
+      vx = vz = steer = 0; index = -1; drifting = false; driftCharge = 0; boostTime = 0; stuckTime = 0; prevFwd = 0; spinTime = slipTime = pullTime = 0; slipstream = 0;
     },
     /** Put the car back on the road at its current spot along the lap, facing forward. */
     respawn() {
@@ -118,6 +125,14 @@ export function createDriving(car, track, colliders) {
       this.place(p.clone().setY(car.position.y), Math.atan2(-t.x, -t.z));
       index = i;
     },
+    /** Power-up effects. */
+    boost(seconds) { boostTime = Math.max(boostTime, seconds); out.pendingBoost = true; },
+    spin(seconds = 0.9) { spinTime = seconds; },
+    slip(seconds = 1.1) { if (slipTime <= 0) { slipTime = seconds; vx *= 0.75; vz *= 0.75; } },
+    pull(nx, nz, seconds = 2.5) { pullTime = seconds; pullX = nx; pullZ = nz; },
+    /** Extra top speed while drafting behind your sweetheart (Together mode). */
+    set slipstream(v) { slipstream = v; },
+    get spinning() { return spinTime > 0; },
     /** Push from the other car (only our own car moves). */
     nudge(nx, nz, strength) { vx += nx * strength; vz += nz * strength; },
   };
