@@ -59,10 +59,14 @@ export function createEnvironment(scene, renderer) {
   }
 
   /** Keeps the shadow box centred on the player's car. */
+  const snapped = new THREE.Vector3();
   function follow(target) {
     const d = sun.userData.dir || sunDir;
-    sun.position.copy(target).addScaledVector(d, 120);
-    sun.target.position.copy(target);
+    // Snap the shadow area to whole shadow-map texels, so shadows don't shimmer as the kart moves.
+    const step = 140 / (sun.shadow.mapSize.x || 1024);
+    snapped.set(Math.round(target.x / step) * step, target.y, Math.round(target.z / step) * step);
+    sun.position.copy(snapped).addScaledVector(d, 120);
+    sun.target.position.copy(snapped);
     stars.position.copy(target);
     sky.position.copy(target);
   }

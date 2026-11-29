@@ -27,6 +27,8 @@ export async function createFinale(scene, world, cars, ambience) {
     if (!m) continue;
     m.position.copy(spot).addScaledVector(side, off); m.rotation.y = face + turn; group.add(m); people.push(m);
   }
+  // The rigs load in a T-pose: lower the arms, and let the inner hands reach for each other.
+  if (people.length === 2) { poseArms(people[0], people[1].position); poseArms(people[1], people[0].position); }
   // The karts (which have their drivers modelled in) step aside for this moment.
   const parked = [];
   for (const id of ['mnki', 'swan']) { const c = cars[id]; parked.push({ c, pos: c.position.clone(), rot: c.rotation.clone(), vis: c.visible }); c.visible = false; }
@@ -91,4 +93,27 @@ export function saveMemory(canvas, renderNow, caption, subcaption) {
     a.download = `mnkiswan-memory-${new Date().toISOString().slice(0, 10)}.png`; a.click();
   };
   img.src = shot;
+}
+
+/** Rotates each upper arm from the T-pose toward a relaxed pose; the arm nearest `partner` reaches for their hand. */
+function poseArms(model, partner) {
+  model.updateMatrixWorld(true);
+  const bones = {}; model.traverse((o) => { if (o.isBone) bones[o.name] = o; });
+  const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion();
+  for (const s of ['l', 'r']) {
+    const up = bones[`upperarm_${s}`], lo = bones[`lowerarm_${s}`];
+    if (!up || !lo) continue;
+    const a = up.getWorldPosition(V()), b = lo.getWorldPosition(V());
+    const cur = b.clone().sub(a).normalize();
+    const out = cur.clone().setY(0).normalize();
+    const toPartner = partner.clone().sub(a).setY(0).normalize();
+    const holding = out.dot(toPartner) > 0.3;
+    const target = holding ? out.clone().multiplyScalar(0.85).add(V().set(0, -0.75, 0)).normalize() // reach down toward them
+      : out.clone().multiplyScalar(0.3).add(V().set(0, -1, 0)).normalize();                          // relaxed at the side
+    const turn = Q().setFromUnitVectors(cur, target);
+    const parentWorld = up.parent.getWorldQuaternion(Q());
+    const newWorld = turn.multiply(up.getWorldQuaternion(Q()));
+    up.quaternion.copy(parentWorld.invert().multiply(newWorld));
+    model.updateMatrixWorld(true);
+  }
 }

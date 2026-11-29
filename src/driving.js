@@ -91,7 +91,13 @@ export function createDriving(car, track, colliders) {
     const slip = Math.hypot(lx, lz);
     // Ride the terrain (the road itself is flat; grass verges roll into hills).
     if (track.heightAt) {
-      const gy = near.dist < 14.5 ? 0 : track.heightAt(car.position.x, car.position.z, near.dist);
+      let gy = near.dist < 14.5 ? 0 : track.heightAt(car.position.x, car.position.z, near.dist);
+      if (gy < -0.2) {
+        // The shoreline (lake or sea): stop at the water's edge instead of driving underwater.
+        car.position.x -= vx * dt * 1.5; car.position.z -= vz * dt * 1.5;
+        out.bump = Math.max(out.bump, Math.hypot(vx, vz)); vx *= -0.2; vz *= -0.2;
+        gy = Math.max(0, track.heightAt(car.position.x, car.position.z));
+      }
       car.position.y += (gy + 0.02 - car.position.y) * Math.min(1, dt * 12);
     }
     const newFwd = vx * nfx + vz * nfz;

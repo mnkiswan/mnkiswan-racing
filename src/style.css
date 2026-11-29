@@ -256,3 +256,30 @@ h2 { color: var(--rose-dark); }
 #result-lines .score { font-size: 18px; }
 .finale-panel .row { gap: 8px; }
 .finale-panel button.big { font-size: 16px; padding: 10px 16px; }
+
+/* Portrait phones: a tidy HUD with no overlaps.
+   Row 1: stats (left) · pause/reset (centre) · speedometer (right). Row 2: love meter (left) · minimap (right).
+   Emotes in a column on the left edge; power-up above the right-hand controls. */
+@media (pointer: coarse) and (max-width: 500px) {
+  .hud-box { top: 8px; padding: 6px 9px; border-radius: 14px; }
+  .hud-box.left { left: 8px; max-width: 118px; }
+  .hud-box.left .small-line { display: none; }
+  .hud-box.left b { font-size: 14px; }
+  .pos { font-size: 26px; }
+  .hud-box.right { right: 8px; }
+  .gauge { transform: scale(.62); transform-origin: top right; width: 132px; height: 70px; margin-left: 0; }
+  .hud-box.right { width: 98px; }
+  .rival { font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .drift-meter { width: 78px; }
+  .pause-btn { top: 8px; left: 50%; transform: translateX(calc(-50% - 22px)); padding: 6px 11px; }
+  .respawn-btn { top: 8px; left: calc(50% + 6px); padding: 6px 10px; }
+  #love-meter { top: 130px; left: 8px; transform: none; margin: 0; width: calc(100% - 120px); height: 26px; }
+  #love-text { line-height: 22px; font-size: 13px; }
+  #love-bonus { display: none; }
+  #minimap { width: 92px !important; height: 92px !important; top: 128px !important; right: 8px !important; bottom: auto !important; transform: none !important; }
+  #emotes { flex-direction: column; left: 8px; top: 176px; bottom: auto; transform: none; }
+  #emotes button { width: 40px; height: 40px; font-size: 20px; }
+  #item-slot { bottom: 104px; right: 12px; width: 66px; height: 66px; }
+  #countdown { font-size: 96px; }
+  #banner { font-size: 24px; top: 26%; padding: 0 10px; }
+}

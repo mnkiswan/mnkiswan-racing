@@ -514,6 +514,13 @@ function finish(now) {
 }
 
 async function startFinale() {
+  // The CPU stops when the finale starts: estimate its finish from its pace so far.
+  const r = state.rival;
+  if (r?.laps && r.finishTime === null) {
+    // It's behind us, so it finishes later than our time, at its average pace so far.
+    const prog = Math.min(state.laps - 0.01, Math.max(0.05, r.laps.progress()));
+    r.finishTime = Math.max(state.finishTime + 100, state.finishTime / prog * state.laps); r.estimated = true;
+  }
   state.mode = 'finale';
   stopEngines(); setItem(null); emotes.clear(); itemFx.clear();
   playMusic('next-to-you');
@@ -535,7 +542,7 @@ function updateResults() {
     const rn = r ? NAME[r.id] + (state.kind === 'cpu' ? ' (CPU)' : '') : '';
     title = !r || amAhead() ? `${me} wins! 🏆` : `${rn} wins! 🏆`;
     lines.push(`<div>${me}: ${fmtTime(state.finishTime)}${state.me.bestLap ? ` <small>(best lap ${fmtTime(state.me.bestLap)})</small>` : ''}</div>`);
-    if (r) lines.push(`<div>${rn}: ${r.finishTime === null ? 'still racing…' : fmtTime(r.finishTime)}</div>`);
+    if (r) lines.push(`<div>${rn}: ${r.finishTime === null ? 'still racing…' : `${r.estimated ? '≈ ' : ''}${fmtTime(r.finishTime)}`}</div>`);
     lines.push(`<div>💗 ${state.hearts} hearts collected</div>`);
   }
   const s = storyInfo(); if (s.anniversary) lines.push('<div class="score">Happy anniversary! 🎉</div>');
@@ -628,7 +635,8 @@ function updateCamera(dt, speed, out, now) {
   camLook.set(c.position.x - Math.sin(c.rotation.y) * ahead, c.position.y + (c.userData.tall ? 2.2 : 1.4), c.position.z - Math.cos(c.rotation.y) * ahead);
   if (shake > 0.01) { camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake; shake *= Math.exp(-8 * dt); }
   camera.lookAt(camLook);
-  const fov = 62 + Math.min(Math.abs(speed) / 45, 1) * 10 + (out.boosting ? 6 : 0);
+  const baseFov = camera.aspect < 0.8 ? 82 : 62; // portrait phones: wider view so you see the road ahead
+  const fov = baseFov + Math.min(Math.abs(speed) / 45, 1) * 10 + (out.boosting ? 6 : 0);
   if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); }
   envFx.follow(c.position);
 }

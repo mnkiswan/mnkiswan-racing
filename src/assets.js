@@ -23,6 +23,27 @@ export function loadGLB(path) {
 }
 
 /**
+ * AI-generated models (Tripo3D: the karts and the Meadow characters) export as fully metallic.
+ * A metal surface shows reflections instead of its colour, so the painted texture turned black
+ * wherever it reflected the dark ground. Make them matte paint, and single-sided (closed meshes)
+ * so they don't shadow themselves.
+ */
+const fixed = new WeakSet();
+function fixMaterial(mesh) {
+  const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+  for (const m of mats) {
+    if (!m || fixed.has(m)) continue;
+    fixed.add(m);
+    if (m.name?.startsWith('tripo') || (m.metalness >= 0.99 && m.map)) {
+      m.metalness = 0; m.metalnessMap = null;
+      m.roughness = 0.72; m.roughnessMap = null;
+      m.side = THREE.FrontSide; m.shadowSide = THREE.FrontSide;
+      m.needsUpdate = true;
+    }
+  }
+}
+
+/**
  * Returns a fresh copy of a model, scaled so its largest size (or height) equals `size`,
  * centred on X/Z and standing on y=0.
  */
@@ -44,7 +65,7 @@ export async function placeModel(path, { size, height, shadows = true } = {}) {
   model.position.z -= c.z;
   model.position.y -= box2.min.y;
   model.traverse((o) => {
-    if (o.isMesh) { o.castShadow = shadows; o.receiveShadow = true; }
+    if (o.isMesh) { o.castShadow = shadows; o.receiveShadow = true; fixMaterial(o); }
   });
   wrap.userData.radius = Math.max(dims.x, dims.z) * s * 0.5;
   return wrap;
