@@ -25,6 +25,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+        env:
+          # TURN relay for players on different networks (see README "Online play across networks").
+          VITE_METERED_APP: ${{ vars.METERED_APP }}
+          VITE_METERED_KEY: ${{ vars.METERED_API_KEY }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

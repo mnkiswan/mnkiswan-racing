@@ -18,6 +18,22 @@ Online play is peer-to-peer (WebRTC, via [PeerJS](https://peerjs.com/)). The fre
 introduces the two browsers; after that the race data goes directly between them, so no game
 server is needed and it runs on GitHub Pages.
 
+### Online play across networks (relay server)
+
+Players on the same Wi-Fi connect directly. Players on different networks (another house, mobile
+data) usually need a **TURN relay** to pass the race data between them. The game uses a free
+[Metered.ca](https://www.metered.ca/stun-turn) TURN app for this:
+
+1. Sign up at metered.ca, create a TURN app, and copy its **app name** (the `<name>` in
+   `<name>.metered.live`) and an **API key** from the app's dashboard.
+2. In this GitHub repo: **Settings → Secrets and variables → Actions → Variables**, add
+   `METERED_APP` and `METERED_API_KEY`.
+3. Re-run the "Deploy to GitHub Pages" workflow (or push any change).
+
+The key ends up in the public game code (that's how Metered's browser credentials API works),
+so in the Metered dashboard you can limit it to the `mnkiswan.github.io` domain.
+Without these variables the game still works, but only for players whose networks can link directly.
+
 ## Controls
 
 | | Keyboard | Phone / tablet |

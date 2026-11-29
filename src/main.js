@@ -106,6 +106,10 @@ function makeNet() {
         state.online = false; if (state.rival) { cars[state.rival.id].visible = false; state.rival = null; }
         $('#hud-rival').textContent = 'Friend disconnected';
         $('#btn-rematch').disabled = true;
+      } else if (!state.isHost) {
+        // Stay on the join screen so the player can read why and try again.
+        net?.close(); net = null; state.mode = 'menu';
+        $('#join-status').textContent = reason; show('#join');
       } else toMenu();
     },
   });
