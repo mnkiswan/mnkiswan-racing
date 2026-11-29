@@ -1,22 +1,34 @@
 # MNKISWAN Racing
 
-A two-player online kart race in the browser: **Mnki vs Swan**, 3 laps around a countryside
-circuit built from MNKISWAN Meadow scenery.
+A kart racer in the browser: **Mnki vs Swan**, online with a friend or against the CPU, on three
+tracks built from MNKISWAN Meadow scenery.
 
 **Play:** https://mnkiswan.github.io/mnkiswan-racing/
 
-## How to play online
+## Modes
 
-1. One player clicks **Host online race**, picks Mnki or Swan, and gets a 5-letter room code.
-2. They send the code (or the **Copy invite link** link) to a friend.
-3. The friend clicks **Join with code** (or opens the link) and gets the other car.
-4. The race starts with a 3-2-1 countdown. First across the line after 3 laps wins. **Race again** for a rematch.
+- **Host online race / Join with code:** two players, Mnki vs Swan, each on their own device.
+  The host picks the track and lap count; the friend joins with the 5-letter code or invite link.
+- **Race vs CPU:** you against the computer driving the other car.
+- **Time trial:** lap the track alone and beat your best lap (saved in your browser).
 
-**Practice solo** lets one player drive the track alone.
+## Tracks
+
+| Track | Feel |
+|---|---|
+| Meadow Loop | Sunny farmland, windmills and orchards. Fast and flowing. |
+| Seaside Sprint | Sunset along the harbour, boats on the water. Long straight, tight hairpin. |
+| Village Twilight | Lantern-lit village at dusk. Technical and twisty. |
+
+Each has boost pads (orange chevrons), 1/3/5 lap races and its own music.
+
+## How online play works
 
 Online play is peer-to-peer (WebRTC, via [PeerJS](https://peerjs.com/)). The free PeerJS server only
 introduces the two browsers; after that the race data goes directly between them, so no game
-server is needed and it runs on GitHub Pages.
+server is needed and it runs on GitHub Pages. Each car sends its position 30 times a second, and the
+other car is drawn about 0.1 s in the past, blended between updates, so it moves smoothly even when the
+connection is jittery. Turn on **Settings → Show FPS & ping** to see the connection delay.
 
 ### Online play across networks (relay server)
 
@@ -41,7 +53,17 @@ Without these variables the game still works, but only for players whose network
 | Accelerate | W / ↑ | ▲ |
 | Brake / reverse | S / ↓ | ▼ |
 | Steer | A D / ← → | ◀ ▶ |
-| Handbrake | Space | Brake |
+| Drift (handbrake) | Space | Drift |
+| Back on the road | R | ↺ |
+| Pause | Esc / P | ❚❚ |
+
+**Drifting:** hold the handbrake while steering through a corner. The meter under your speed fills
+blue, then orange; let go for a mini-turbo (bigger when orange).
+
+## Settings
+
+Music and sound volume, graphics quality (Auto / Low / Medium / High: resolution, shadows and
+scenery density), chase or close camera, and an FPS & ping readout. Saved in your browser.
 
 ## Run locally
 
@@ -61,16 +83,24 @@ redeploys GitHub Pages (`.github/workflows/deploy.yml`).
 - **Scenery:** trees, buildings and props from MNKISWAN Meadow (CC0 packs by Quaternius and Kenney,
   see `public/assets/models/CREDITS.md`).
 - **Art:** title screen and character cards made with Canva (`public/assets/art/`).
+- **Music:** CC0 tracks by Memoraphile, Komiku and RandomMind from OpenGameArt.org, via MNKISWAN Meadow
+  (`public/assets/audio/music/CREDITS.md`). Sound effects are MNKISWAN Meadow's own; engine and tyre
+  sounds are synthesised in the browser.
 
 ## Code map
 
 | File | What it does |
 |---|---|
-| `src/main.js` | Menus, race flow, camera, HUD, minimap, networking glue |
-| `src/track.js` | The circuit: spline, road and kerb meshes, start grid, nearest-point lookup |
-| `src/scenery.js` | Places Meadow models around the track; tree/building colliders |
+| `src/main.js` | Menus, race flow, camera, HUD, minimap, remote-car interpolation, pause/settings |
+| `src/tracks.js` | The three track definitions: layout, lighting, scenery, music, boost pads |
+| `src/track.js` | Builds a circuit: road and kerb meshes, boost pads, start grid, nearest-point lookup |
+| `src/scenery.js` | Places Meadow models (instanced, chunked for culling); water, lanterns, colliders |
 | `src/car.js` | Car config (`CARS`), GLB loading with placeholder fallback, drivers |
-| `src/driving.js` | Arcade car physics (grass slows you, bumping off scenery) |
+| `src/driving.js` | Arcade physics: grip and sliding, drift + mini-turbo, boosts, bumps, respawn |
+| `src/ai.js` | CPU driver |
 | `src/race.js` | Lap counting with checkpoints, time formatting |
-| `src/net.js` | PeerJS host/join wrapper |
+| `src/audio.js` | Music, sound effects, synthesised engine and tyre sounds |
+| `src/effects.js` | Dust, drift smoke and boost particles |
+| `src/settings.js` | Saved settings, quality levels, best laps |
+| `src/net.js` | PeerJS host/join wrapper, TURN relay setup |
 | `src/controls.js` | Keyboard and touch input |

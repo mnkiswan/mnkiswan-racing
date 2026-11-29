@@ -73,11 +73,62 @@ h2 { margin: 0; font-size: 28px; color: inherit; }
 
 /* Title screen: logo in the sky, buttons along the bottom so the art's karts stay visible. */
 #menu { justify-content: space-between; padding: 5vh 20px 4vh; }
-#menu .panel { flex-direction: row; flex-wrap: wrap; justify-content: center; background: #fffaf0cc; padding: 16px 20px; }
-#menu .loading { flex-basis: 100%; text-align: center; }
+#menu .menu-panel { background: #fffaf0d9; padding: 16px 20px; gap: 10px; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+#menu .loading { text-align: center; }
 @media (pointer: coarse) and (max-width: 500px) {
   .touch { padding: 0 10px; }
   .touch div { gap: 8px; }
   .touch button { width: 60px; height: 60px; font-size: 24px; }
   .touch button.small { width: 52px; height: 52px; font-size: 13px; }
 }
+
+/* Track select */
+.track-cards { display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; max-width: 980px; }
+.track-card { width: min(280px, 90vw); padding: 0; overflow: hidden; border-radius: 18px; border: 5px solid #fff; text-align: left;
+  background: #fffaf0; box-shadow: 0 10px 30px #0005; display: flex; flex-direction: column; }
+.track-card canvas { width: 100%; height: 130px; display: block; }
+.track-card .info { padding: 10px 14px 14px; }
+.track-card h3 { margin: 0 0 4px; font-size: 20px; }
+.track-card p { margin: 0; font-size: 13px; font-weight: 400; opacity: .8; }
+.track-card .best { margin-top: 6px; font-size: 13px; color: #8f1c19; font-weight: 700; }
+.track-card:hover { transform: translateY(-5px); }
+.laps-panel { flex-direction: row; min-width: 0; padding: 10px 16px; }
+.seg { display: inline-flex; gap: 4px; background: #ead9b8; padding: 4px; border-radius: 12px; }
+.seg button { padding: 6px 14px; box-shadow: none; background: transparent; }
+.seg button.on { background: #e0342f; color: #fff; }
+
+/* Settings */
+.settings-panel { width: min(460px, 94vw); max-height: 92vh; overflow-y: auto; align-items: stretch; }
+.setting { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-weight: 700; }
+.setting input[type=range] { width: 55%; accent-color: #e0342f; }
+.setting input[type=checkbox] { width: 22px; height: 22px; accent-color: #e0342f; }
+.help-box { background: #f6ead0; border-radius: 12px; padding: 8px 12px; font-size: 14px; }
+.help-box summary { cursor: pointer; font-weight: 700; }
+.help-box p { margin: 8px 0 2px; line-height: 1.5; }
+
+/* Loader */
+.spinner { width: 42px; height: 42px; border-radius: 50%; border: 5px solid #ead9b8; border-top-color: #e0342f; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* HUD extras */
+.small-line { font-size: 13px; }
+.pause-btn { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); pointer-events: auto; padding: 8px 14px;
+  background: #302b27c4; color: #fff8e9; box-shadow: none; font-size: 16px; }
+#fps { position: absolute; top: 62px; left: 50%; transform: translateX(-50%); font-size: 12px; background: #302b27c4; padding: 3px 8px; border-radius: 8px; }
+.drift-meter { margin-top: 6px; height: 6px; width: 120px; margin-left: auto; background: #ffffff30; border-radius: 3px; overflow: hidden; }
+.drift-meter i { display: block; height: 100%; width: 0; background: #7fd3ff; transition: width .05s; }
+.drift-meter.lvl2 i { background: #ff8a3d; }
+#banner { position: absolute; top: 22%; width: 100%; text-align: center; font-size: 42px; font-weight: 900; color: #fff;
+  text-shadow: 0 4px 0 #e0342f, 0 8px 20px #0007; opacity: 0; transition: opacity .25s; }
+#banner.show { opacity: 1; }
+#wrongway { position: absolute; top: 40%; width: 100%; text-align: center; font-size: 48px; font-weight: 900; color: #ffd76a;
+  text-shadow: 0 4px 0 #8f1c19, 0 8px 20px #000a; animation: blink .6s steps(2) infinite; }
+@keyframes blink { 50% { opacity: .2; } }
+#result-lines .rec { color: #e0342f; font-weight: 900; }
+@media (pointer: coarse) { .pause-btn { top: 10px; } }
+
+.respawn-btn { display: none; position: absolute; top: 10px; left: calc(50% + 34px); pointer-events: auto; padding: 8px 12px;
+  background: #302b27c4; color: #fff8e9; box-shadow: none; font-size: 16px; }
+@media (pointer: coarse) { .respawn-btn { display: block; } .pause-btn { transform: translateX(calc(-50% - 22px)); } }
+.setting { flex-wrap: wrap; }

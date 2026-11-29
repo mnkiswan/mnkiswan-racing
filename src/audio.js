@@ -1,0 +1,114 @@
+import { assetUrl } from './assets.js';
+
+// Music: CC0 tracks from MNKISWAN Meadow (public/assets/audio/music/CREDITS.md).
+// SFX: MNKISWAN Meadow's own generated sounds. Engine and tyre sounds are synthesised here.
+const SFX = ['duel_start', 'duel_win', 'fanfare', 'bonk', 'click', 'hover', 'coin', 'levelup', 'achievement', 'pop', 'poof'];
+
+const probe = document.createElement('audio');
+const ogg = probe.canPlayType('audio/ogg; codecs="vorbis"') !== '';
+const musicExt = ogg ? 'ogg' : 'm4a', sfxExt = ogg ? 'ogg' : 'wav';
+
+let ctx = null, master, sfxGain, musicGain, noiseBuf = null;
+const buffers = {};
+let volumes = { music: 0.6, sfx: 0.8 };
+const music = new Audio(); music.loop = true; music.preload = 'auto';
+let musicName = null, musicFade = null;
+
+/** Creates the audio graph on the first user gesture (browsers block sound before one). */
+function unlock() {
+  if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+  ctx = new AC();
+  master = ctx.createGain(); master.connect(ctx.destination);
+  sfxGain = ctx.createGain(); sfxGain.gain.value = volumes.sfx; sfxGain.connect(master);
+  musicGain = ctx.createGain(); musicGain.gain.value = volumes.music; musicGain.connect(master);
+  try { ctx.createMediaElementSource(music).connect(musicGain); } catch { /* fall back to element volume */ music.volume = volumes.music; }
+  noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+  const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  for (const name of SFX) {
+    fetch(assetUrl(`audio/sfx/${name}.${sfxExt}`)).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => { buffers[name] = buf; }).catch(() => {});
+  }
+  if (musicName) music.play().catch(() => {});
+}
+for (const ev of ['pointerdown', 'keydown', 'touchstart']) addEventListener(ev, unlock, { passive: true });
+document.addEventListener('visibilitychange', () => {
+  if (!ctx) return;
+  if (document.hidden) { ctx.suspend(); music.pause(); } else { ctx.resume(); if (musicName) music.play().catch(() => {}); }
+});
+
+export function setVolumes(v) {
+  volumes = { ...volumes, ...v };
+  if (sfxGain) sfxGain.gain.value = volumes.sfx;
+  if (musicGain) musicGain.gain.value = volumes.music; else music.volume = volumes.music;
+}
+
+/** Crossfades to a music track by name (null = silence). */
+export function playMusic(name) {
+  if (name === musicName) return;
+  musicName = name;
+  clearInterval(musicFade);
+  let v = 1;
+  const target = () => (musicGain ? 1 : volumes.music);
+  musicFade = setInterval(() => {
+    v -= 0.08; music.volume = Math.max(0, v) * target();
+    if (v > 0) return;
+    clearInterval(musicFade);
+    if (!name) { music.pause(); return; }
+    music.src = assetUrl(`audio/music/${name}.${musicExt}`);
+    music.volume = target();
+    if (ctx) music.play().catch(() => {});
+  }, 40);
+}
+
+export function sfx(name, { volume = 1, rate = 1 } = {}) {
+  if (!ctx || !buffers[name]) return;
+  const src = ctx.createBufferSource(); src.buffer = buffers[name]; src.playbackRate.value = rate;
+  const g = ctx.createGain(); g.gain.value = volume; src.connect(g).connect(sfxGain); src.start();
+}
+
+/** A short synthesised beep (countdown). */
+export function beep(freq = 660, dur = 0.18, volume = 0.25) {
+  if (!ctx) return;
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = 'square'; o.frequency.value = freq;
+  g.gain.setValueAtTime(volume, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+  o.connect(g).connect(sfxGain); o.start(); o.stop(ctx.currentTime + dur);
+}
+
+/**
+ * A synthesised engine + tyre-skid voice. update() each frame with speed (m/s), throttle (0/1),
+ * slip (0..1) and loudness (0..1, used to make the rival's car quieter with distance).
+ */
+export function createEngine(pitch = 1) {
+  let nodes = null;
+  function build() {
+    const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), filt = ctx.createBiquadFilter(), g = ctx.createGain();
+    o1.type = 'sawtooth'; o2.type = 'square'; filt.type = 'lowpass'; filt.Q.value = 2; g.gain.value = 0;
+    o1.connect(filt); o2.connect(filt); filt.connect(g).connect(sfxGain); o1.start(); o2.start();
+    const n = ctx.createBufferSource(); n.buffer = noiseBuf; n.loop = true;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1400; bp.Q.value = 0.8;
+    const sg = ctx.createGain(); sg.gain.value = 0; n.connect(bp).connect(sg).connect(sfxGain); n.start();
+    nodes = { o1, o2, filt, g, n, sg };
+  }
+  return {
+    update(speed, throttle, slip, loud = 1) {
+      if (!ctx || ctx.state !== 'running') return;
+      if (!nodes) build();
+      const t = ctx.currentTime, s = Math.min(Math.abs(speed) / 45, 1);
+      const gear = (s * 4) % 1;                      // fake gear changes
+      const f = (48 + s * 120 + gear * 40) * pitch;
+      nodes.o1.frequency.setTargetAtTime(f, t, 0.05);
+      nodes.o2.frequency.setTargetAtTime(f * 0.5, t, 0.05);
+      nodes.filt.frequency.setTargetAtTime(500 + s * 1600 + throttle * 500, t, 0.08);
+      nodes.g.gain.setTargetAtTime((0.035 + 0.05 * throttle + 0.03 * s) * loud, t, 0.08);
+      nodes.sg.gain.setTargetAtTime(Math.min(slip, 1) * 0.12 * loud, t, 0.05);
+    },
+    stop() {
+      if (!nodes) return;
+      const t = ctx.currentTime;
+      nodes.g.gain.setTargetAtTime(0, t, 0.05); nodes.sg.gain.setTargetAtTime(0, t, 0.05);
+      const n = nodes; nodes = null;
+      setTimeout(() => { try { n.o1.stop(); n.o2.stop(); n.n.stop(); } catch { /* stopped */ } }, 300);
+    },
+  };
+}

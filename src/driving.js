@@ -1,52 +1,119 @@
 import { ROAD_WIDTH } from './track.js';
 
 const MAX_SPEED = 34;      // m/s on tarmac (~122 km/h)
-const GRASS_MAX = 14;      // m/s on grass
-const REVERSE = 8, ACCEL = 15, BRAKE = 30, DRAG = 4, GRASS_DRAG = 14, STEER = 2.1;
+const BOOST_SPEED = 45;    // m/s while boosting (~162 km/h)
+const GRASS_MAX = 15;
+const REVERSE = 8, ACCEL = 16, BRAKE = 30, DRAG = 3.5, GRASS_DRAG = 16, STEER = 2.15;
+const GRIP = 11, DRIFT_GRIP = 3.4, GRASS_GRIP = 5;
 
-/** Arcade car physics for the local player's car. */
+/**
+ * Arcade car physics with sliding: the car keeps a velocity that lags behind its heading,
+ * so the handbrake breaks grip into a drift. Holding a drift charges a mini-turbo.
+ */
 export function createDriving(car, track, colliders) {
-  let speed = 0, steer = 0, index = -1;
+  let vx = 0, vz = 0, steer = 0, index = -1;
+  let drifting = false, driftCharge = 0, boostTime = 0, stuckTime = 0;
+  const out = { onRoad: true, drifting: false, boosting: false, bump: 0, boostStarted: false, turbo: 0, wrongWay: false, slip: 0 };
+
+  function forward() { return [-Math.sin(car.rotation.y), -Math.cos(car.rotation.y)]; }
 
   function update(dt, input, enabled) {
     const near = track.nearest(car.position, index); index = near.index;
     const onRoad = near.dist < ROAD_WIDTH / 2 + 1.1;
-    const top = onRoad ? MAX_SPEED : GRASS_MAX;
+    const [fx, fz] = forward();
+    let fwd = vx * fx + vz * fz;                    // speed along the car's nose
+    let lx = vx - fx * fwd, lz = vz - fz * fwd;      // sideways slide
+    out.bump = 0; out.boostStarted = false; out.turbo = 0;
 
-    const up = enabled && input.up, down = enabled && input.down;
-    if (up) speed += ACCEL * (1 - Math.max(0, speed) / (top * 1.05)) * dt;
-    else if (down) speed -= (speed > 0 ? BRAKE : ACCEL * 0.6) * dt;
-    else speed -= Math.sign(speed) * Math.min(Math.abs(speed), DRAG * dt);
-    if (!onRoad && speed > GRASS_MAX) speed -= GRASS_DRAG * dt;
-    if (enabled && input.brake) speed -= Math.sign(speed) * Math.min(Math.abs(speed), BRAKE * dt);
-    speed = Math.max(-REVERSE, Math.min(MAX_SPEED, speed));
-
+    const up = enabled && input.up, down = enabled && input.down, hand = enabled && input.brake;
     const want = enabled ? (input.left ? 1 : 0) - (input.right ? 1 : 0) : 0;
-    steer += (want - steer) * Math.min(1, dt * 8);
-    const grip = Math.min(Math.abs(speed) / 6, 1) * (1 - Math.min(Math.abs(speed) / MAX_SPEED, 1) * 0.35);
-    car.rotation.y += steer * STEER * grip * Math.sign(speed) * dt * (enabled && input.brake ? 1.5 : 1);
-    car.translateZ(-speed * dt);
+    steer += (want - steer) * Math.min(1, dt * 9);
 
-    // Bump off trees and buildings.
+    // Boost pads.
+    if (enabled && track.onBoost(index, car.position) && boostTime < 0.9) { boostTime = 1.3; out.boostStarted = true; }
+    const boosting = boostTime > 0; boostTime = Math.max(0, boostTime - dt);
+    const top = boosting ? BOOST_SPEED : onRoad ? MAX_SPEED : GRASS_MAX;
+
+    if (boosting) fwd += 26 * dt;
+    else if (up) fwd += ACCEL * (1 - Math.max(0, fwd) / (top * 1.05)) * dt;
+    else if (down) fwd -= (fwd > 0 ? BRAKE : ACCEL * 0.6) * dt;
+    else fwd -= Math.sign(fwd) * Math.min(Math.abs(fwd), DRAG * dt);
+    if (fwd > top) fwd -= (onRoad ? 12 : GRASS_DRAG) * dt;
+
+    // Drifting: handbrake + steering at speed. Release after a long drift for a mini-turbo.
+    const wasDrifting = drifting;
+    // Start a drift with handbrake + steer at speed; keep it going while the handbrake is held.
+    drifting = hand && fwd > 8 && (Math.abs(steer) > 0.3 || wasDrifting);
+    if (hand && !drifting) fwd -= Math.sign(fwd) * Math.min(Math.abs(fwd), BRAKE * dt);
+    else if (drifting) { fwd += (up ? ACCEL * 0.55 : -3) * dt; driftCharge += dt; }
+    if (wasDrifting && !drifting) {
+      if (driftCharge > 0.8 && enabled) { boostTime = Math.max(boostTime, driftCharge > 1.8 ? 1.4 : 0.8); out.turbo = driftCharge > 1.8 ? 2 : 1; out.boostStarted = true; }
+      driftCharge = 0;
+    }
+    fwd = Math.max(-REVERSE, Math.min(BOOST_SPEED, fwd));
+
+    // Steering (stronger while drifting); grip pulls the slide back in line with the nose.
+    const turnGrip = Math.min(Math.abs(fwd) / 6, 1) * (1 - Math.min(Math.abs(fwd) / BOOST_SPEED, 1) * 0.35);
+    // Velocity keeps its world direction while the nose turns; grip then bleeds off the sideways part.
+    vx = fx * fwd + lx; vz = fz * fwd + lz;
+    car.rotation.y += steer * STEER * turnGrip * Math.sign(fwd || 1) * dt * (drifting ? 1.3 : 1);
+    const grip = drifting ? DRIFT_GRIP : onRoad ? GRIP : GRASS_GRIP;
+    const keep = Math.exp(-grip * dt);
+    const [nfx, nfz] = forward();
+    const nf = vx * nfx + vz * nfz;
+    lx = (vx - nfx * nf) * keep; lz = (vz - nfz * nf) * keep;
+    vx = nfx * nf + lx; vz = nfz * nf + lz;
+    car.position.x += vx * dt; car.position.z += vz * dt;
+
+    // Bump off trees and buildings: push out, lose speed, bounce a little.
     for (const c of colliders) {
       const dx = car.position.x - c.x, dz = car.position.z - c.z, r = c.r + 1.2, d2 = dx * dx + dz * dz;
-      if (d2 < r * r) { const d = Math.sqrt(d2) || 1; car.position.x = c.x + dx / d * r; car.position.z = c.z + dz / d * r; speed *= 0.4; }
+      if (d2 < r * r) {
+        const d = Math.sqrt(d2) || 1, nx = dx / d, nz = dz / d;
+        car.position.x = c.x + nx * r; car.position.z = c.z + nz * r;
+        const into = vx * nx + vz * nz;
+        if (into < 0) { out.bump = Math.max(out.bump, -into); vx -= 1.4 * into * nx; vz -= 1.4 * into * nz; vx *= 0.55; vz *= 0.55; }
+      }
     }
     // Don't wander too far from the circuit.
     if (near.dist > ROAD_WIDTH / 2 + 55) {
       const p = track.pts[index];
-      car.position.x += (p.x - car.position.x) * 0.05; car.position.z += (p.z - car.position.z) * 0.05; speed *= 0.9;
+      car.position.x += (p.x - car.position.x) * 0.05; car.position.z += (p.z - car.position.z) * 0.05; vx *= 0.9; vz *= 0.9;
     }
 
-    spinWheels(car, speed, steer, dt);
+    // Body roll while cornering/drifting (visual only).
+    const slip = Math.hypot(lx, lz);
+    car.rotation.z += ((drifting ? -steer * 0.09 : -steer * 0.035 * Math.min(fwd / MAX_SPEED, 1)) - car.rotation.z) * Math.min(1, dt * 8);
+
+    // Wrong way: moving against the track direction.
+    const t = track.tangents[index];
+    out.wrongWay = fwd > 6 && (fx * t.x + fz * t.z) < -0.4;
+    // Stuck (e.g. wedged against a building): auto-respawn hint.
+    stuckTime = enabled && up && Math.abs(fwd) < 1.5 ? stuckTime + dt : 0;
+
+    Object.assign(out, { onRoad, drifting, boosting: boostTime > 0, slip, stuck: stuckTime > 3, driftCharge });
+    spinWheels(car, fwd, steer, dt);
+    return out;
   }
 
   return {
     update,
-    get speed() { return speed; },
-    set speed(v) { speed = v; },
+    get speed() { const [fx, fz] = forward(); return vx * fx + vz * fz; },
+    set speed(v) { const s = this.speed || 1; vx *= v / s; vz *= v / s; },
     get index() { return index; },
-    place(pos, heading) { car.position.copy(pos); car.rotation.set(0, heading, 0); speed = 0; steer = 0; index = -1; },
+    get steer() { return steer; },
+    place(pos, heading) {
+      car.position.copy(pos); car.rotation.set(0, heading, 0);
+      vx = vz = steer = 0; index = -1; drifting = false; driftCharge = 0; boostTime = 0; stuckTime = 0;
+    },
+    /** Put the car back on the road at its current spot along the lap, facing forward. */
+    respawn() {
+      const i = Math.max(0, index), p = track.pts[i], t = track.tangents[i];
+      this.place(p.clone().setY(car.position.y), Math.atan2(-t.x, -t.z));
+      index = i;
+    },
+    /** Push from the other car (only our own car moves). */
+    nudge(nx, nz, strength) { vx += nx * strength; vz += nz * strength; },
   };
 }
 

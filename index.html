@@ -2,42 +2,62 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#e0342f">
   <title>MNKISWAN Racing</title>
-  <meta name="description" content="MNKISWAN Racing: a two-player online kart race. Mnki vs Swan, in your browser.">
+  <meta name="description" content="MNKISWAN Racing: Mnki vs Swan kart racing in your browser. Race a friend online or the CPU on three tracks.">
 </head>
 <body>
   <div id="app"></div>
 
-  <!-- Menus -->
+  <!-- Title -->
   <section id="menu" class="screen title-bg">
     <h1 class="logo">MNKISWAN <span>Racing</span></h1>
-    <div class="panel">
-      <button class="big" id="btn-host">Host online race</button>
-      <button class="big" id="btn-join">Join with code</button>
-      <button id="btn-practice">Practice solo</button>
-      <p class="loading" id="loading">Loading the countryside…</p>
+    <div class="panel menu-panel">
+      <div class="row">
+        <button class="big" id="btn-host" data-sfx>Host online race</button>
+        <button class="big" id="btn-join" data-sfx>Join with code</button>
+      </div>
+      <div class="row">
+        <button id="btn-cpu" data-sfx>Race vs CPU</button>
+        <button id="btn-trial" data-sfx>Time trial</button>
+        <button id="btn-settings" data-sfx>⚙ Settings</button>
+      </div>
+      <p class="loading" id="loading">Loading…</p>
     </div>
   </section>
 
+  <!-- Car select -->
   <section id="select" class="screen title-bg hidden">
     <h2>Choose your racer</h2>
     <p class="sub" id="select-sub">Your friend gets the other car.</p>
     <div class="cards">
-      <button class="card mnki" data-car="mnki"><img alt="" data-art="mnki-card"><span>Mnki</span></button>
-      <button class="card swan" data-car="swan"><img alt="" data-art="swan-card"><span>Swan</span></button>
+      <button class="card mnki" data-car="mnki" data-sfx><img alt="" data-art="mnki-card"><span>Mnki</span></button>
+      <button class="card swan" data-car="swan" data-sfx><img alt="" data-art="swan-card"><span>Swan</span></button>
     </div>
-    <button class="back">Back</button>
+    <button class="back" data-sfx>Back</button>
+  </section>
+
+  <!-- Track select -->
+  <section id="tracks" class="screen title-bg hidden">
+    <h2>Choose a track</h2>
+    <div class="track-cards" id="track-cards"></div>
+    <div class="panel laps-panel">
+      <span>Laps</span>
+      <div class="seg" id="laps-seg"><button data-laps="1">1</button><button data-laps="3">3</button><button data-laps="5">5</button></div>
+    </div>
+    <button class="back" data-sfx>Back</button>
   </section>
 
   <section id="lobby" class="screen title-bg hidden">
     <div class="panel">
       <h2>Your room code</h2>
       <div class="code" id="room-code">-----</div>
+      <p class="sub" id="lobby-track"></p>
       <p class="sub">Send your friend this code or the invite link.</p>
       <button id="btn-copy">Copy invite link</button>
       <p class="status" id="lobby-status">Waiting for your friend to join…</p>
-      <button class="back">Cancel</button>
+      <button class="back" data-sfx>Cancel</button>
     </div>
   </section>
 
@@ -45,9 +65,50 @@
     <div class="panel">
       <h2>Join a race</h2>
       <input id="join-code" maxlength="5" placeholder="CODE" autocomplete="off" spellcheck="false">
-      <button class="big" id="btn-join-go">Join</button>
+      <button class="big" id="btn-join-go" data-sfx>Join</button>
       <p class="status" id="join-status"></p>
-      <button class="back">Back</button>
+      <button class="back" data-sfx>Back</button>
+    </div>
+  </section>
+
+  <!-- Settings (from the title or the pause menu) -->
+  <section id="settings" class="screen dim hidden">
+    <div class="panel settings-panel">
+      <h2>Settings</h2>
+      <label class="setting"><span>Music</span><input type="range" id="set-music" min="0" max="1" step="0.05"></label>
+      <label class="setting"><span>Sound effects</span><input type="range" id="set-sfx" min="0" max="1" step="0.05"></label>
+      <div class="setting"><span>Graphics</span>
+        <div class="seg" id="set-quality"><button data-v="auto">Auto</button><button data-v="low">Low</button><button data-v="medium">Medium</button><button data-v="high">High</button></div>
+      </div>
+      <div class="setting"><span>Camera</span>
+        <div class="seg" id="set-camera"><button data-v="chase">Chase</button><button data-v="close">Close</button></div>
+      </div>
+      <label class="setting"><span>Show FPS &amp; ping</span><input type="checkbox" id="set-fps"></label>
+      <details class="help-box">
+        <summary>Controls</summary>
+        <p><b>W / ↑</b> accelerate · <b>S / ↓</b> brake &amp; reverse · <b>A D / ← →</b> steer<br>
+        <b>Space</b> handbrake: hold it while steering to <b>drift</b>, release after a long drift for a <b>mini-turbo</b><br>
+        <b>R</b> back on the road · <b>Esc / P</b> pause. Orange chevrons on the road are <b>boost pads</b>.</p>
+      </details>
+      <details class="help-box">
+        <summary>Credits</summary>
+        <p>3D scenery: Quaternius &amp; Kenney (CC0), via MNKISWAN Meadow.<br>
+        Music (CC0): Memoraphile ("Beary Fishy Menu Screen", "Gone Fishin'"), Komiku ("Down the River"),
+        RandomMind ("Medieval: Minstrel Dance"), from OpenGameArt.org.<br>
+        Art: made with Canva. Game by MNKISWAN Studio.</p>
+      </details>
+      <button class="big" id="btn-settings-done" data-sfx>Done</button>
+    </div>
+  </section>
+
+  <section id="pause" class="screen dim hidden">
+    <div class="panel">
+      <h2>Paused</h2>
+      <p class="sub" id="pause-note"></p>
+      <button class="big" id="btn-resume" data-sfx>Resume</button>
+      <button id="btn-restart" data-sfx>Restart race</button>
+      <button id="btn-pause-settings" data-sfx>⚙ Settings</button>
+      <button id="btn-quit" data-sfx>Quit to menu</button>
     </div>
   </section>
 
@@ -55,12 +116,14 @@
     <div class="panel">
       <h2 id="result-title">Finished!</h2>
       <div id="result-lines"></div>
-      <button class="big" id="btn-rematch">Race again</button>
+      <button class="big" id="btn-rematch" data-sfx>Race again</button>
+      <button id="btn-change-track" data-sfx>Change track</button>
       <p class="status" id="result-status"></p>
-      <button id="btn-menu">Back to menu</button>
+      <button id="btn-menu" data-sfx>Back to menu</button>
     </div>
   </section>
 
+  <div id="loader" class="screen dim hidden"><div class="panel"><h2 id="loader-text">Loading…</h2><div class="spinner"></div></div></div>
   <div id="error" class="toast hidden"></div>
 
   <!-- In-race HUD -->
@@ -69,17 +132,23 @@
       <div class="pos" id="hud-pos">1st</div>
       <div><span class="label">Lap</span> <b id="hud-lap">1/3</b></div>
       <div><span class="label">Time</span> <b id="hud-time">0:00.00</b></div>
+      <div class="small-line"><span class="label">Best lap</span> <span id="hud-best">–</span></div>
     </div>
     <div class="hud-box right">
       <div class="speed"><b id="hud-speed">0</b> km/h</div>
       <div class="rival" id="hud-rival"></div>
+      <div class="drift-meter" id="drift-meter"><i></i></div>
     </div>
+    <button class="pause-btn" id="btn-pause" aria-label="Pause">❚❚</button>
+    <button class="respawn-btn" data-touch="respawn" aria-label="Back on track">↺</button>
+    <div id="fps" class="hidden"></div>
     <canvas id="minimap" width="180" height="180"></canvas>
     <div id="countdown"></div>
-    <div class="help">W A S D / arrows to drive · Space: handbrake</div>
+    <div id="banner"></div>
+    <div id="wrongway" class="hidden">WRONG WAY</div>
     <div class="touch">
       <div><button data-touch="left">◀</button><button data-touch="right">▶</button></div>
-      <div><button data-touch="brake" class="small">Brake</button><button data-touch="down">▼</button><button data-touch="up">▲</button></div>
+      <div><button data-touch="brake" class="small">Drift</button><button data-touch="down">▼</button><button data-touch="up">▲</button></div>
     </div>
   </div>
 

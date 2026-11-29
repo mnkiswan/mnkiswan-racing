@@ -3,16 +3,15 @@ import * as THREE from 'three';
 export const ROAD_WIDTH = 13;
 const SAMPLES = 600;
 
-// Control points of the closed countryside circuit (x, z), roughly 900 m per lap.
-const POINTS = [
-  [0, 90], [70, 95], [125, 70], [140, 15], [115, -35], [135, -90], [95, -135],
-  [30, -120], [-10, -75], [-60, -95], [-120, -80], [-140, -20], [-105, 30], [-120, 85], [-65, 110],
-];
+export const BOOST_LENGTH = 7;
 
-/** Builds the track meshes and returns helpers for progress, road checks and start slots. */
-export function createTrack(scene) {
+/**
+ * Builds a circuit's meshes into `scene` (a Group) and returns helpers for progress,
+ * road checks, boost pads and start slots. `def` is an entry of TRACKS.
+ */
+export function createTrack(scene, def) {
   const curve = new THREE.CatmullRomCurve3(
-    POINTS.map(([x, z]) => new THREE.Vector3(x, 0, z)), true, 'centripetal',
+    def.points.map(([x, z]) => new THREE.Vector3(x, 0, z)), true, 'centripetal',
   );
   const pts = curve.getSpacedPoints(SAMPLES);
   pts.pop(); // closed curve repeats the first point
@@ -44,6 +43,29 @@ export function createTrack(scene) {
   startGroup.position.copy(pts[0]).setY(0.06);
   scene.add(startGroup);
 
+  // --- boost pads (glowing chevrons across the road) ---
+  const sampleLen = length / N;
+  const boostRanges = (def.boosts || []).map((f) => {
+    const i0 = Math.floor(f * N), span = Math.ceil(BOOST_LENGTH / sampleLen);
+    const pad = new THREE.Mesh(new THREE.PlaneGeometry(5, BOOST_LENGTH), new THREE.MeshBasicMaterial({ map: boostTexture(), transparent: true }));
+    pad.rotation.x = -Math.PI / 2;
+    const g = new THREE.Group(); g.add(pad);
+    const mid = (i0 + Math.floor(span / 2)) % N;
+    g.position.copy(pts[mid]).setY(0.07);
+    g.rotation.y = Math.atan2(-tangents[mid].x, -tangents[mid].z);
+    scene.add(g);
+    return { from: i0, to: (i0 + span) % N, centre: pts[mid], mat: pad.material };
+  });
+  /** True if a car at sample `index`, `pos` is on a boost pad (within the pad's width). */
+  function onBoost(index, pos) {
+    for (const b of boostRanges) {
+      const inRange = b.from <= b.to ? index >= b.from && index <= b.to : index >= b.from || index <= b.to;
+      if (inRange && Math.hypot(pos.x - b.centre.x, pos.z - b.centre.z) < BOOST_LENGTH / 2 + 2.6) return true;
+    }
+    return false;
+  }
+  function animate(t) { for (const b of boostRanges) b.mat.map.offset.y = -(t * 1.6) % 1; }
+
   /** Nearest sample index to a position, searching near `hint` first for speed. */
   function nearest(pos, hint = -1) {
     let best = 0, bestD = Infinity;
@@ -61,7 +83,7 @@ export function createTrack(scene) {
     return { pos, heading };
   }
 
-  return { curve, pts, normals, tangents, N, length, nearest, startSlot };
+  return { curve, pts, normals, tangents, N, length, nearest, startSlot, onBoost, animate, boosts: boostRanges };
 }
 
 function ribbon(pts, normals, left, right, y, uLength) {
@@ -77,7 +99,7 @@ function ribbon(pts, normals, left, right, y, uLength) {
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx); g.computeVertexNormals();
   // Winding may face down depending on the side; render both sides.
-  const m = new THREE.Mesh(g); m.material = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide });
+  const m = new THREE.Mesh(g); m.material = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide }); m.userData.road = true;
   return m;
 }
 
@@ -101,6 +123,15 @@ function roadTexture() {
 }
 function kerbTexture() {
   return canvasTexture(16, 64, (g, w, h) => { g.fillStyle = '#e23b3b'; g.fillRect(0, 0, w, h / 2); g.fillStyle = '#f7f3ea'; g.fillRect(0, h / 2, w, h / 2); });
+}
+function boostTexture() {
+  const t = canvasTexture(64, 128, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    g.fillStyle = 'rgba(255,170,40,0.35)'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#ffe66b'; g.lineWidth = 10; g.lineCap = 'round';
+    for (const y of [20, 84]) { g.beginPath(); g.moveTo(10, y + 30); g.lineTo(w / 2, y); g.lineTo(w - 10, y + 30); g.stroke(); }
+  });
+  t.repeat.set(1, 2); return t;
 }
 function checkerTexture() {
   const t = canvasTexture(208, 32, (g, w, h) => { for (let x = 0; x < 13; x++) for (let y = 0; y < 2; y++) { g.fillStyle = (x + y) % 2 ? '#111' : '#fff'; g.fillRect(x * 16, y * 16, 16, 16); } }, false);

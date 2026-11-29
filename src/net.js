@@ -75,7 +75,8 @@ export function createNet({ onOpen, onMessage, onClose }) {
       peer = new Peer({ config: { iceServers } });
       peer.on('error', peerError);
       peer.on('open', async () => {
-        const ok = await wire(peer.connect(PREFIX + code, { reliable: true }));
+        // Unordered channel: a late packet doesn't hold up newer positions (messages still all arrive).
+        const ok = await wire(peer.connect(PREFIX + code, { reliable: false }));
         if (!ok) {
           fail(hasRelay()
             ? 'Could not connect to your friend. One of your networks is blocking the game; try another Wi-Fi or mobile data.'

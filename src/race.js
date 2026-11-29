@@ -1,11 +1,10 @@
-export const LAPS = 3;
 const CHECKPOINTS = [0.25, 0.5, 0.75];
 
 /**
  * Tracks one car's laps. Progress = completed laps + fraction of the current lap,
  * so the two racers can be compared for 1st / 2nd.
  */
-export function createLapCounter(N) {
+export function createLapCounter(N, LAPS = 3) {
   let lap = 0, last = -1, passed = new Set(), finished = false;
   return {
     update(index) {
