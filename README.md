@@ -62,8 +62,26 @@ blue, then orange; let go for a mini-turbo (bigger when orange).
 
 ## Settings
 
-Music and sound volume, graphics quality (Auto / Low / Medium / High: resolution, shadows and
-scenery density), chase or close camera, and an FPS & ping readout. Saved in your browser.
+Music and sound volume, graphics quality, chase or close camera, and an FPS & ping readout. Saved in your browser.
+
+| Graphics | What you get |
+|---|---|
+| Low (phones) | Direct rendering, no shadows, fewer trees, no grass |
+| Medium (default on computers) | Sky lighting & reflections, shadows, bloom, colour grading, SMAA, grass |
+| High | Medium + ambient occlusion (N8AO) and sharper shadows |
+
+During a race the game also adjusts its rendering resolution (60–100%) to hold a smooth frame rate.
+
+## Graphics
+
+- Physical sky (three.js `Sky`) baked into an environment map, so clear-coat paint, chrome and the sea reflect it.
+- Post-processing with [`postprocessing`](https://github.com/pmndrs/postprocessing): bloom on lights, lanterns and
+  boost flames, ACES tone mapping, colour grade, vignette, SMAA; [`n8ao`](https://github.com/N8python/n8ao) ambient occlusion on High.
+- Terrain: rolling hills and a ring of mountains generated from noise, flattened along the road; wind-swept
+  instanced grass and flowers.
+- Procedural karts: rounded bodywork, rims and tyres, wings, exhausts with boost flames, head/brake lights,
+  suspension lean, contact shadows; skid marks and dust/smoke particles.
+- Font: [Fredoka](https://fonts.google.com/specimen/Fredoka) (SIL Open Font License), bundled via `@fontsource/fredoka`.
 
 ## Run locally
 
@@ -92,15 +110,18 @@ redeploys GitHub Pages (`.github/workflows/deploy.yml`).
 | File | What it does |
 |---|---|
 | `src/main.js` | Menus, race flow, camera, HUD, minimap, remote-car interpolation, pause/settings |
+| `src/render.js` | Renderer, post-processing chain, adaptive resolution |
+| `src/environment.js` | Sky, sun, environment lighting, fog, stars |
+| `src/terrain.js` | Hills, mountains, water, grass |
 | `src/tracks.js` | The three track definitions: layout, lighting, scenery, music, boost pads |
-| `src/track.js` | Builds a circuit: road and kerb meshes, boost pads, start grid, nearest-point lookup |
+| `src/track.js` | Builds a circuit: road, raised kerbs, corner barriers, boost pads, start grid, nearest-point lookup |
 | `src/scenery.js` | Places Meadow models (instanced, chunked for culling); water, lanterns, colliders |
 | `src/car.js` | Car config (`CARS`), GLB loading with placeholder fallback, drivers |
 | `src/driving.js` | Arcade physics: grip and sliding, drift + mini-turbo, boosts, bumps, respawn |
 | `src/ai.js` | CPU driver |
 | `src/race.js` | Lap counting with checkpoints, time formatting |
 | `src/audio.js` | Music, sound effects, synthesised engine and tyre sounds |
-| `src/effects.js` | Dust, drift smoke and boost particles |
+| `src/effects.js` | Dust, drift smoke, boost particles, skid marks |
 | `src/settings.js` | Saved settings, quality levels, best laps |
 | `src/net.js` | PeerJS host/join wrapper, TURN relay setup |
 | `src/controls.js` | Keyboard and touch input |

@@ -12,8 +12,8 @@ const GRIP = 11, DRIFT_GRIP = 3.4, GRASS_GRIP = 5;
  */
 export function createDriving(car, track, colliders) {
   let vx = 0, vz = 0, steer = 0, index = -1;
-  let drifting = false, driftCharge = 0, boostTime = 0, stuckTime = 0;
-  const out = { onRoad: true, drifting: false, boosting: false, bump: 0, boostStarted: false, turbo: 0, wrongWay: false, slip: 0 };
+  let drifting = false, driftCharge = 0, boostTime = 0, stuckTime = 0, prevFwd = 0;
+  const out = { onRoad: true, drifting: false, boosting: false, bump: 0, boostStarted: false, turbo: 0, wrongWay: false, slip: 0, accel: 0, braking: false };
 
   function forward() { return [-Math.sin(car.rotation.y), -Math.cos(car.rotation.y)]; }
 
@@ -81,9 +81,15 @@ export function createDriving(car, track, colliders) {
       car.position.x += (p.x - car.position.x) * 0.05; car.position.z += (p.z - car.position.z) * 0.05; vx *= 0.9; vz *= 0.9;
     }
 
-    // Body roll while cornering/drifting (visual only).
     const slip = Math.hypot(lx, lz);
-    car.rotation.z += ((drifting ? -steer * 0.09 : -steer * 0.035 * Math.min(fwd / MAX_SPEED, 1)) - car.rotation.z) * Math.min(1, dt * 8);
+    // Ride the terrain (the road itself is flat; grass verges roll into hills).
+    if (track.heightAt) {
+      const gy = near.dist < 14.5 ? 0 : track.heightAt(car.position.x, car.position.z, near.dist);
+      car.position.y += (gy + 0.02 - car.position.y) * Math.min(1, dt * 12);
+    }
+    const newFwd = vx * nfx + vz * nfz;
+    out.accel = (newFwd - prevFwd) / Math.max(dt, 1e-3); prevFwd = newFwd;
+    out.braking = (down && fwd > 1) || hand;
 
     // Wrong way: moving against the track direction.
     const t = track.tangents[index];
@@ -103,8 +109,8 @@ export function createDriving(car, track, colliders) {
     get index() { return index; },
     get steer() { return steer; },
     place(pos, heading) {
-      car.position.copy(pos); car.rotation.set(0, heading, 0);
-      vx = vz = steer = 0; index = -1; drifting = false; driftCharge = 0; boostTime = 0; stuckTime = 0;
+      car.position.copy(pos); car.position.y = 0.02; car.rotation.set(0, heading, 0);
+      vx = vz = steer = 0; index = -1; drifting = false; driftCharge = 0; boostTime = 0; stuckTime = 0; prevFwd = 0;
     },
     /** Put the car back on the road at its current spot along the lap, facing forward. */
     respawn() {

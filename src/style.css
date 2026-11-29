@@ -1,6 +1,6 @@
 * { box-sizing: border-box; }
 html, body, #app { width: 100%; height: 100%; margin: 0; overflow: hidden; }
-body { font-family: "Trebuchet MS", system-ui, sans-serif; background: #9ed8ed; color: #3a2a22; user-select: none; }
+body { font-family: Fredoka, "Trebuchet MS", system-ui, sans-serif; background: #9ed8ed; color: #3a2a22; user-select: none; }
 #app canvas { display: block; width: 100%; height: 100%; }
 button { font: inherit; cursor: pointer; border: 0; border-radius: 12px; padding: 10px 18px; font-weight: 700;
   background: #fff4dd; color: #3a2a22; box-shadow: 0 3px 0 #c9a970; transition: transform .08s; }
@@ -132,3 +132,30 @@ h2 { margin: 0; font-size: 28px; color: inherit; }
   background: #302b27c4; color: #fff8e9; box-shadow: none; font-size: 16px; }
 @media (pointer: coarse) { .respawn-btn { display: block; } .pause-btn { transform: translateX(calc(-50% - 22px)); } }
 .setting { flex-wrap: wrap; }
+
+/* ---- visual polish ---- */
+button { font-family: inherit; letter-spacing: .2px; }
+.hud-box { background: linear-gradient(160deg, #2a2530d9, #1b1820c9); border: 1px solid #ffffff22; backdrop-filter: blur(6px);
+  box-shadow: 0 8px 24px #0004; border-radius: 18px; }
+.pos { font-size: 46px; font-weight: 700; background: linear-gradient(#ffe68a, #ffb02e); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 2px 0 #0006); }
+.gauge { position: relative; width: 132px; height: 112px; margin-left: auto; }
+.gauge svg { width: 132px; height: 132px; position: absolute; top: -6px; left: 0; }
+.gauge .track-arc { fill: none; stroke: #ffffff22; stroke-width: 7; stroke-linecap: round; }
+.gauge .fill-arc { fill: none; stroke: url(#none); stroke: #ffb02e; stroke-width: 7; stroke-linecap: round; stroke-dasharray: 251; stroke-dashoffset: 251;
+  filter: drop-shadow(0 0 4px #ff8a2a); transition: stroke-dashoffset .08s linear; }
+.gauge .needle { position: absolute; left: 50%; top: 58px; width: 4px; height: 42px; margin-left: -2px; transform-origin: 50% 100%;
+  background: linear-gradient(#ff4b3a, #fff); border-radius: 2px; transform: rotate(-120deg); top: 16px; transition: transform .08s linear; }
+.gauge .speed { position: absolute; left: 0; right: 0; top: 60px; text-align: center; line-height: 1; }
+.gauge .speed b { font-size: 30px; display: block; color: #fff; }
+.gauge .speed span { font-size: 11px; opacity: .7; letter-spacing: 1px; }
+.rival { margin-top: 4px; }
+#countdown { font-weight: 700; font-size: 150px; -webkit-text-stroke: 4px #8f1c19; text-shadow: 0 8px 0 #8f1c19, 0 16px 40px #000a; }
+#countdown.pop { animation: pop .9s cubic-bezier(.2,1.6,.4,1) both; }
+@keyframes pop { 0% { transform: scale(2.2); opacity: 0; } 25% { transform: scale(1); opacity: 1; } 80% { opacity: 1; } 100% { transform: scale(.85); opacity: 0; } }
+#banner { font-weight: 700; letter-spacing: 1px; }
+.panel { border: 1px solid #fff8; }
+h2 { font-weight: 700; }
+.logo { font-weight: 700; }
+#minimap { border: 1px solid #ffffff22; background: #1b182099; }
+@media (pointer: coarse) { .gauge { transform: scale(.8); transform-origin: top right; height: 92px; } }

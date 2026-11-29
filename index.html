@@ -135,7 +135,14 @@
       <div class="small-line"><span class="label">Best lap</span> <span id="hud-best">–</span></div>
     </div>
     <div class="hud-box right">
-      <div class="speed"><b id="hud-speed">0</b> km/h</div>
+      <div class="gauge">
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          <path d="M 18 78 A 40 40 0 1 1 82 78" class="track-arc"/>
+          <path id="gauge-arc" d="M 18 78 A 40 40 0 1 1 82 78" class="fill-arc"/>
+        </svg>
+        <div class="needle" id="needle"></div>
+        <div class="speed"><b id="hud-speed">0</b><span>km/h</span></div>
+      </div>
       <div class="rival" id="hud-rival"></div>
       <div class="drift-meter" id="drift-meter"><i></i></div>
     </div>

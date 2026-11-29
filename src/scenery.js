@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { placeModel } from './assets.js';
 import { ROAD_WIDTH } from './track.js';
+import { createTerrain } from './terrain.js';
 
 /**
  * Adds a track's environment to `group`: ground, water, landmarks, trees and props.
@@ -8,19 +9,11 @@ import { ROAD_WIDTH } from './track.js';
  * Returns { colliders: [{x, z, r}], update(t) }.
  */
 export async function createScenery(group, track, def, quality) {
-  const env = def.env, colliders = [], animated = [];
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(1000, 1000), new THREE.MeshStandardMaterial({ color: env.ground, roughness: 1 }));
-  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; group.add(ground);
-
-  if (env.sand) {
-    const sand = new THREE.Mesh(new THREE.PlaneGeometry(1000, 60), new THREE.MeshStandardMaterial({ color: env.sand.color, roughness: 1 }));
-    sand.rotation.x = -Math.PI / 2; sand.position.set(0, 0.01, env.sand.z - 20); sand.receiveShadow = true; group.add(sand);
-  }
-  if (env.water) {
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(1000, 500), new THREE.MeshStandardMaterial({ color: env.water.color, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.92 }));
-    water.rotation.x = -Math.PI / 2; water.position.set(0, 0.04, env.water.z - 250); group.add(water);
-    animated.push((t) => { water.position.y = 0.04 + Math.sin(t * 0.8) * 0.05; });
-  }
+  const env = def.env, colliders = [...track.barriers], animated = [];
+  const terrain = createTerrain(group, track, def, quality);
+  track.heightAt = terrain.heightAt;
+  animated.push(terrain.update);
+  const groundY = (x, z) => terrain.heightAt(x, z, track.nearest({ x, z }).dist);
 
   let seed = 7; const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647); // same layout for both players
   const inWater = (z, r) => env.water && z - r < env.sand.z + 4;
@@ -42,13 +35,14 @@ export async function createScenery(group, track, def, quality) {
   for (const [path, t, side, dist, size] of def.landmarks) {
     const [x, z, face] = atTrack(t, side, dist);
     colliders.push({ x, z, r: size * 0.42 });
-    jobs.push(placeModel(`models/${path}.glb`, { size }).then((m) => { if (m) { m.position.set(x, 0, z); m.rotation.y = face; group.add(m); } }));
+    const y = groundY(x, z) - 0.6; // sink a little so slopes don't show gaps under the walls
+    jobs.push(placeModel(`models/${path}.glb`, { size }).then((m) => { if (m) { m.position.set(x, y, z); m.rotation.y = face; group.add(m); } }));
   }
   for (const [x, z] of def.boats || []) {
     const rot = rand() * 6, phase = rand() * 6;
     jobs.push(placeModel('models/props/barge.glb', { size: 16, shadows: false }).then((m) => {
-      if (!m) return; m.position.set(x, 0, z); m.rotation.y = rot; group.add(m);
-      animated.push((t) => { m.position.y = Math.sin(t + phase) * 0.25; m.rotation.z = Math.sin(t * 0.7 + phase) * 0.03; });
+      if (!m) return; m.position.set(x, -0.3, z); m.rotation.y = rot; group.add(m);
+      animated.push((t) => { m.position.y = -0.4 + Math.sin(t + phase) * 0.25; m.rotation.z = Math.sin(t * 0.7 + phase) * 0.03; });
     }));
   }
 
@@ -63,13 +57,27 @@ export async function createScenery(group, track, def, quality) {
     const scale = tree ? 0.75 + rand() * 0.5 : 1, rot = rand() * Math.PI * 2;
     if (!clearOfRoad(x, z, r)) continue;
     colliders.push({ x, z, r });
-    placements.push({ path, x, z, rot, scale, opts: tree ? { height: 9.5 } : { size: 2.5 } });
+    placements.push({ path, x, y: groundY(x, z) - 0.15, z, rot, scale, opts: tree ? { height: 9.5 } : { size: 2.5 } });
   }
   // Lanterns lining the road (twilight): glowing material instead of real lights, which would be costly.
+  const halos = [];
   for (let k = 0; k < (def.lanterns || 0); k++) {
     const [x, z] = atTrack(k / def.lanterns, k % 2 ? 1 : -1, ROAD_WIDTH / 2 + 3);
-    placements.push({ path: 'decor/lantern', x, z, rot: 0, scale: 1, opts: { height: 2.6 }, glow: true });
+    const y = groundY(x, z);
+    placements.push({ path: 'decor/lantern', x, y, z, rot: 0, scale: 1, opts: { height: 2.6 }, glow: true });
     colliders.push({ x, z, r: 0.6 });
+    halos.push(x, y + 2.0, z);
+  }
+  if (halos.length) {
+    // Soft additive halos around each lantern: the look of light without the cost of real lights.
+    const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d');
+    const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,214,140,1)'); gr.addColorStop(0.25, 'rgba(255,170,70,0.55)'); gr.addColorStop(1, 'rgba(255,140,40,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(halos, 3));
+    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ map: new THREE.CanvasTexture(cv), size: 5.5, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xffffff }));
+    pts.material.color.multiplyScalar(1.6);
+    group.add(pts);
+    animated.push((t) => { pts.material.size = 5.5 + Math.sin(t * 7) * 0.12; });
   }
   jobs.push(buildInstances(group, placements));
 
@@ -105,11 +113,11 @@ async function buildInstances(group, placements) {
     proto.traverse((o) => { if (o.isMesh) parts.push(o); });
     for (const part of parts) {
       let material = part.material;
-      if (glow) { material = material.clone(); material.emissive = new THREE.Color(0xffb347); material.emissiveIntensity = 1.4; }
+      if (glow) { material = material.clone(); material.emissive = new THREE.Color(0xffb347); material.emissiveIntensity = 3.5; } // bright enough to bloom
       const inst = new THREE.InstancedMesh(part.geometry, material, list.length);
       inst.castShadow = !glow; inst.receiveShadow = true;
       list.forEach((p, i) => {
-        m.compose(pos.set(p.x, 0, p.z), q.setFromAxisAngle(up, p.rot), scl.setScalar(p.scale)).multiply(part.matrixWorld);
+        m.compose(pos.set(p.x, p.y, p.z), q.setFromAxisAngle(up, p.rot), scl.setScalar(p.scale)).multiply(part.matrixWorld);
         inst.setMatrixAt(i, m);
       });
       inst.computeBoundingSphere();

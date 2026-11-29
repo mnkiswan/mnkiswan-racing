@@ -21,13 +21,13 @@ export function resolveQuality(q) {
   if (q !== 'auto') return q;
   const phone = matchMedia('(pointer: coarse)').matches;
   const cores = navigator.hardwareConcurrency || 4;
-  return phone ? (cores >= 8 ? 'medium' : 'low') : 'high';
+  return phone ? (cores >= 8 ? 'medium' : 'low') : 'medium'; // High (adds ambient occlusion) is opt-in
 }
 
 export const QUALITY = {
-  low: { pixelRatio: 1, shadows: false, shadowSize: 512, antialias: false },
-  medium: { pixelRatio: 1.25, shadows: true, shadowSize: 1024, antialias: true },
-  high: { pixelRatio: 2, shadows: true, shadowSize: 2048, antialias: true },
+  low: { pixelRatio: 1, shadows: false, shadowSize: 512, post: false, ao: false },
+  medium: { pixelRatio: 1.25, shadows: true, shadowSize: 1024, post: true, ao: false },
+  high: { pixelRatio: 1.5, shadows: true, shadowSize: 2048, post: true, ao: true },
 };
 
 const BEST = 'mnkiswan-racing-best';

@@ -53,8 +53,42 @@ export function carParticles(p, car, state, speed, dt) {
     // Rear wheels in world space (car forward is -Z, rear is +Z).
     const lx = side * 1.0, lz = 1.3;
     const x = car.position.x + lx * cos + lz * sin, z = car.position.z - lx * sin + lz * cos;
-    if (state.drifting && Math.random() < dt * 40) p.emit(x, 0.3, z, (Math.random() - 0.5), 0.6, (Math.random() - 0.5), state.driftCharge > 1.8 ? 0xff8a3d : state.driftCharge > 0.8 ? 0x7fd3ff : 0xdddddd, 0.9, 0.7);
-    else if (!state.onRoad && s > 4 && Math.random() < dt * s * 1.2) p.emit(x, 0.25, z, (Math.random() - 0.5) * 2, 0.8, (Math.random() - 0.5) * 2, 0xb59a6a, 0.8, 0.8);
-    if (state.boosting && Math.random() < dt * 50) p.emit(x * 0.5 + car.position.x * 0.5, 0.6, z, sin * s * 0.2, 0.3, cos * s * 0.2, Math.random() < 0.5 ? 0xffd04a : 0xff7a2a, 0.5, 0.35);
+    if (state.drifting && Math.random() < dt * 40) p.emit(x, car.position.y + 0.3, z, (Math.random() - 0.5), 0.6, (Math.random() - 0.5), state.driftCharge > 1.8 ? 0xff8a3d : state.driftCharge > 0.8 ? 0x7fd3ff : 0xdddddd, 0.9, 0.7);
+    else if (!state.onRoad && s > 4 && Math.random() < dt * s * 1.2) p.emit(x, car.position.y + 0.25, z, (Math.random() - 0.5) * 2, 0.8, (Math.random() - 0.5) * 2, 0xb59a6a, 0.8, 0.8);
+    if (state.boosting && Math.random() < dt * 50) p.emit(x * 0.5 + car.position.x * 0.5, car.position.y + 0.75, z, sin * s * 0.2, 0.3, cos * s * 0.2, Math.random() < 0.5 ? 0xffd04a : 0xff7a2a, 0.5, 0.35);
   }
+}
+
+/**
+ * Tyre marks laid while drifting or braking hard: a ring buffer of dark quads on the road.
+ * Call mark(car, key) each frame the car should leave marks; keys keep each car's trail separate.
+ */
+export function createSkids(scene, max = 900) {
+  const geo = new THREE.PlaneGeometry(0.32, 1); geo.rotateX(-Math.PI / 2);
+  const mat = new THREE.MeshBasicMaterial({ color: 0x15151a, transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  const inst = new THREE.InstancedMesh(geo, mat, max); inst.frustumCulled = false; inst.renderOrder = 1;
+  const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+  for (let i = 0; i < max; i++) inst.setMatrixAt(i, zero);
+  scene.add(inst);
+  let next = 0; const last = new Map();
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), sc = new THREE.Vector3();
+  return {
+    mark(car, key, on) {
+      const sin = Math.sin(car.rotation.y), cos = Math.cos(car.rotation.y);
+      for (const side of [-1, 1]) {
+        const lx = side * 1.0, lz = 1.15, k = `${key}${side}`;
+        const x = car.position.x + lx * cos + lz * sin, z = car.position.z - lx * sin + lz * cos;
+        const prev = last.get(k);
+        if (on && prev) {
+          const dx = x - prev[0], dz = z - prev[1], len = Math.hypot(dx, dz);
+          if (len > 0.25 && len < 4) {
+            inst.setMatrixAt(next, m.compose(v.set((x + prev[0]) / 2, car.position.y + 0.045, (z + prev[1]) / 2), q.setFromAxisAngle(up, Math.atan2(dx, dz)), sc.set(1, 1, len)));
+            next = (next + 1) % max; inst.instanceMatrix.needsUpdate = true;
+          } else if (len <= 0.25) continue;
+        }
+        last.set(k, on ? [x, z] : null);
+      }
+    },
+    clear() { for (let i = 0; i < max; i++) inst.setMatrixAt(i, zero); inst.instanceMatrix.needsUpdate = true; last.clear(); },
+  };
 }

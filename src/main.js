@@ -4,13 +4,18 @@ import { assetUrl } from './assets.js';
 import { createTrack } from './track.js';
 import { createScenery } from './scenery.js';
 import { TRACKS, TRACK_IDS } from './tracks.js';
-import { CARS, createCar } from './car.js';
+import { CARS, createCar, animateCar } from './car.js';
 import { createControls } from './controls.js';
 import { createDriving, spinWheels } from './driving.js';
 import { createLapCounter, fmtTime } from './race.js';
 import { createNet, makeCode } from './net.js';
 import { createAI } from './ai.js';
-import { createParticles, carParticles } from './effects.js';
+import { createParticles, carParticles, createSkids } from './effects.js';
+import { createRenderer } from './render.js';
+import { createEnvironment } from './environment.js';
+import '@fontsource/fredoka/500.css';
+import '@fontsource/fredoka/600.css';
+import '@fontsource/fredoka/700.css';
 import { playMusic, sfx, beep, createEngine, setVolumes } from './audio.js';
 import { loadSettings, saveSettings, resolveQuality, QUALITY, getBest, setBest } from './settings.js';
 
@@ -29,25 +34,18 @@ document.querySelectorAll('[data-art]').forEach((img) => {
 
 // ---------- renderer & scene ----------
 let quality = resolveQuality(settings.quality);
-const renderer = new THREE.WebGLRenderer({ antialias: QUALITY[quality].antialias, powerPreference: 'high-performance' });
-renderer.setSize(innerWidth, innerHeight);
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-$('#app').appendChild(renderer.domElement);
-
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 900);
-const hemi = new THREE.HemisphereLight(); scene.add(hemi);
-const sun = new THREE.DirectionalLight(); sun.castShadow = true;
-Object.assign(sun.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, far: 260 });
-scene.add(sun, sun.target);
-const headlight = new THREE.SpotLight(0xfff0c8, 0, 60, 0.6, 0.5, 1.2); // night tracks only
+const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 1500);
+const view = createRenderer($('#app'), scene, camera, QUALITY[quality]);
+const renderer = view.renderer;
+const envFx = createEnvironment(scene, renderer);
+const sun = envFx.sun;
+const headlight = new THREE.SpotLight(0xfff0c8, 0, 70, 0.55, 0.5, 1.2); // night tracks only
 
 function applyQuality() {
   quality = resolveQuality(settings.quality);
   const q = QUALITY[quality];
-  renderer.setPixelRatio(Math.min(devicePixelRatio, q.pixelRatio));
+  view.setQuality(q);
   renderer.shadowMap.enabled = q.shadows;
   sun.castShadow = q.shadows;
   if (sun.shadow.mapSize.x !== q.shadowSize) { sun.shadow.mapSize.set(q.shadowSize, q.shadowSize); sun.shadow.map?.dispose(); sun.shadow.map = null; }
@@ -57,6 +55,7 @@ applyQuality();
 
 const input = createControls();
 const particles = createParticles(scene);
+const skids = createSkids(scene);
 
 // ---------- worlds (one per track, swapped on demand) ----------
 let world = null; // { id, def, group, track, scenery }
@@ -90,12 +89,8 @@ function disposeWorld(group) {
   });
 }
 function applyEnv(env) {
-  scene.background = new THREE.Color(env.sky);
-  scene.fog = new THREE.Fog(env.sky, env.fogNear, env.fogFar);
-  hemi.color.set(env.hemi[0]); hemi.groundColor.set(env.hemi[1]); hemi.intensity = env.hemi[2];
-  sun.color.set(env.sun[0]); sun.intensity = env.sun[1]; sun.userData.dir = env.sunDir;
-  renderer.toneMappingExposure = env.exposure;
-  headlight.intensity = env.night ? 60 : 0;
+  envFx.apply(env);
+  headlight.intensity = env.night ? 80 : 0;
 }
 
 const cars = {};
@@ -353,7 +348,7 @@ function startRace(kind) {
   state.me = { driving, laps: createLapCounter(track.N, state.laps), lapStart: 0, bestLap: null, engine: createEngine(enginePitch(state.myCar)), out: {} };
   state.finishTime = null; state.wantRematch = { me: false, them: false };
   clock.samples = []; clock.offset = null;
-  particles.clear();
+  particles.clear(); skids.clear();
 
   const rid = other(state.myCar), rc = cars[rid], rs = track.startSlot(1 - mySlot);
   if (kind === 'online') {
@@ -369,7 +364,8 @@ function startRace(kind) {
   const best = getBest(state.trackId); $('#hud-best').textContent = best ? fmtTime(best.lap) : '–';
 
   snapCamera();
-  state.startAt = performance.now() + 3500; state.me.lapStart = state.startAt; if (state.rival?.laps) state.rival.lapStart = state.startAt;
+  state.startAt = performance.now() + 5000; // 2 s intro sweep, then 3-2-1
+  state.me.lapStart = state.startAt; if (state.rival?.laps) state.rival.lapStart = state.startAt;
   state.mode = 'countdown'; state.lastBeep = 4;
   $('#btn-rematch').disabled = false; $('#result-status').textContent = '';
   $('#btn-change-track').classList.toggle('hidden', kind === 'online');
@@ -435,6 +431,7 @@ function beginRematch() {
   net.send({ t: 'go' }); startRace('online');
 }
 
+const track = () => world?.track;
 // ---------- remote car: snapshot interpolation ----------
 // We draw the other car ~110 ms in the past, blending between the two snapshots around that moment.
 // That hides network jitter completely; if packets are late we extrapolate briefly along its velocity.
@@ -460,7 +457,8 @@ function updateRemote(r, rc, now, dt) {
   const k = 1 - Math.exp(-25 * dt);
   rc.position.x += (x - rc.position.x) * k; rc.position.z += (z - rc.position.z) * k;
   let dh = h - rc.rotation.y; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); rc.rotation.y += dh * k;
-  rc.rotation.z = src.roll || 0;
+  if (track()?.heightAt) rc.position.y += ((world.track.heightAt(rc.position.x, rc.position.z) + 0.02) - rc.position.y) * k;
+  r.st = st;
   r.v = v;
   r.state = { drifting: !!src.d, boosting: !!src.b, onRoad: true, driftCharge: 0 };
   spinWheels(rc, v, st, dt);
@@ -475,16 +473,29 @@ function camTarget(car, speed) {
   return camPos.set(0, height, back).applyAxisAngle(THREE.Object3D.DEFAULT_UP, car.rotation.y).add(car.position);
 }
 function snapCamera() { const c = cars[state.myCar]; camera.position.copy(camTarget(c, 0)); camera.lookAt(c.position); }
-function updateCamera(dt, speed, out) {
+const camVel = new THREE.Vector3();
+function updateCamera(dt, speed, out, now) {
   const c = cars[state.myCar];
+  // Race intro: a slow sweep around the grid before the countdown numbers appear.
+  const introLeft = state.startAt - 3000 - now;
+  if (introLeft > 0) {
+    const t = 1 - introLeft / 2000, a = c.rotation.y + Math.PI * 0.85 - t * Math.PI * 0.85;
+    camera.position.set(c.position.x + Math.sin(a) * (7 + t * 3), c.position.y + 1.6 + t * 2.4, c.position.z + Math.cos(a) * (7 + t * 3));
+    camera.lookAt(c.position.x, c.position.y + 1.1, c.position.z);
+    envFx.follow(c.position);
+    return;
+  }
   camera.position.lerp(camTarget(c, speed), 1 - Math.exp(-7 * dt));
-  camLook.set(c.position.x, c.position.y + 1.4, c.position.z);
+  // Never dip under the hills when the car is off-road.
+  if (world.track.heightAt) { const gy = world.track.heightAt(camera.position.x, camera.position.z) + 1.2; if (camera.position.y < gy) camera.position.y = gy; }
+  // Look a little ahead of the car, more so at speed.
+  const ahead = Math.min(Math.abs(speed) / 45, 1) * 4;
+  camLook.set(c.position.x - Math.sin(c.rotation.y) * ahead, c.position.y + 1.4, c.position.z - Math.cos(c.rotation.y) * ahead);
   if (shake > 0.01) { camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake; shake *= Math.exp(-8 * dt); }
   camera.lookAt(camLook);
   const fov = 62 + Math.min(Math.abs(speed) / 45, 1) * 10 + (out.boosting ? 6 : 0);
   if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); }
-  const d = sun.userData.dir || [30, 60, 20];
-  sun.position.set(c.position.x + d[0], d[1], c.position.z + d[2]); sun.target.position.copy(c.position);
+  envFx.follow(c.position);
 }
 
 // ---------- minimap ----------
@@ -511,6 +522,7 @@ function drawMinimap() {
 }
 
 // ---------- main loop ----------
+const perf = { t: 0, n: 0 };
 let last = performance.now(), sendTimer = 0, pingTimer = 0, hudTimer = 0, frames = 0, fpsTime = 0;
 renderer.setAnimationLoop((now) => {
   const rawDt = (now - last) / 1000; last = now;
@@ -522,15 +534,25 @@ renderer.setAnimationLoop((now) => {
   const active = ['countdown', 'racing', 'done'].includes(state.mode) && world && state.me;
   if (active && !state.paused) raceFrame(now, dt);
   else if (!active) {
-    const a = now / 9000;
-    camera.position.set(Math.cos(a) * 170, 75, Math.sin(a) * 170); camera.lookAt(0, 0, 0);
-    sun.position.set(40, 80, 30); sun.target.position.set(0, 0, 0);
+    const a = now / 14000;
+    camera.position.set(Math.cos(a) * 150, 55, Math.sin(a) * 150); camera.lookAt(0, 8, 0);
+    envFx.follow(camera.position.clone().setY(0));
+  }
+  // Adaptive resolution while racing: step down if frames are slow, back up when there's headroom.
+  // (Frames over 0.1 s are stalls or a throttled background tab, not a slow GPU: ignore them.)
+  if (active && !document.hidden && rawDt < 0.1) {
+    perf.t += rawDt; perf.n++;
+    if (perf.t > 2) {
+      const avg = perf.t / perf.n * 1000;
+      if (avg > 19.5) view.setScale(view.scale - 0.12); else if (avg < 14 && view.scale < 1) view.setScale(view.scale + 0.06);
+      perf.t = 0; perf.n = 0;
+    }
   }
   if (fpsTime > 0.5) {
-    if (settings.showFps) $('#fps').textContent = `${Math.round(frames / fpsTime)} fps${state.kind === 'online' && clock.rtt ? ` · ping ${Math.round(clock.rtt)} ms` : ''}`;
+    if (settings.showFps) $('#fps').textContent = `${Math.round(frames / fpsTime)} fps · ${Math.round(view.scale * 100)}% res${state.kind === 'online' && clock.rtt ? ` · ping ${Math.round(clock.rtt)} ms` : ''}`;
     frames = 0; fpsTime = 0;
   }
-  renderer.render(scene, camera);
+  view.render(dt);
 });
 
 function raceFrame(now, dt) {
@@ -541,7 +563,9 @@ function raceFrame(now, dt) {
     if (n < state.lastBeep && n >= 1 && n <= 3) { beep(520, 0.15); state.lastBeep = n; }
     if (left <= 0) { state.mode = 'racing'; beep(1040, 0.35, 0.3); }
   }
-  $('#countdown').textContent = left > 0 && left < 3000 ? String(Math.ceil(left / 1000)) : left <= 0 && left > -900 ? 'GO!' : '';
+  const cdText = left > 0 && left < 3000 ? String(Math.ceil(left / 1000)) : left <= 0 && left > -900 ? 'GO!' : '';
+  const cd = $('#countdown');
+  if (cd.textContent !== cdText) { cd.textContent = cdText; cd.classList.remove('pop'); void cd.offsetWidth; if (cdText) cd.classList.add('pop'); }
 
   // Our car.
   if (input.respawn) { input.respawn = false; if (state.mode === 'racing') me.driving.respawn(); }
@@ -551,6 +575,8 @@ function raceFrame(now, dt) {
   if (out.bump > 4) { sfx('bonk', { volume: Math.min(out.bump / 20, 1) }); shake = Math.min(out.bump / 40, 0.6); }
   if (out.boostStarted) sfx(out.turbo === 2 ? 'coin' : 'poof', { volume: 0.7, rate: out.turbo ? 1.2 : 1 });
   carParticles(particles, myCar, out, me.driving.speed, dt);
+  animateCar(myCar, { accel: out.accel, steer: me.driving.steer, speed: me.driving.speed, braking: out.braking, boosting: out.boosting, drifting: out.drifting }, dt);
+  skids.mark(myCar, 'me', out.onRoad && (out.drifting || (out.braking && Math.abs(me.driving.speed) > 12) || out.slip > 4));
   me.engine.update(me.driving.speed, state.mode === 'racing' && input.up ? 1 : 0, out.drifting ? 1 : Math.min(out.slip / 8, 1));
   if (state.mode !== 'countdown') {
     const before = me.laps.lap;
@@ -568,10 +594,17 @@ function raceFrame(now, dt) {
       const rout = r.driving.update(dt, r.ai(gap), state.mode !== 'countdown' && !r.laps.finished);
       if (state.mode !== 'countdown') { r.laps.update(r.driving.index); if (r.laps.finished && r.finishTime === null) { r.finishTime = now - state.startAt; updateResults(); } }
       carParticles(particles, rc, rout, r.driving.speed, dt);
+      animateCar(rc, { accel: rout.accel, steer: r.driving.steer, speed: r.driving.speed, braking: rout.braking, boosting: rout.boosting, drifting: rout.drifting }, dt);
+      skids.mark(rc, 'rival', rout.onRoad && (rout.drifting || rout.slip > 4));
       r.v = r.driving.speed; r.state = rout;
     } else {
       updateRemote(r, rc, now, dt);
-      if (r.state) carParticles(particles, rc, r.state, r.v, dt);
+      if (r.state) {
+        carParticles(particles, rc, r.state, r.v, dt);
+        animateCar(rc, { accel: ((r.v - (r.prevV ?? r.v)) / Math.max(dt, 1e-3)), steer: r.st || 0, speed: r.v, braking: false, boosting: r.state.boosting, drifting: r.state.drifting }, dt);
+        skids.mark(rc, 'rival', r.state.drifting);
+        r.prevV = r.v;
+      }
     }
     const dist = Math.hypot(rc.position.x - myCar.position.x, rc.position.z - myCar.position.z);
     r.engine.update(r.v, 1, r.state?.drifting ? 1 : 0, Math.max(0, 1 - dist / 70) * 0.7);
@@ -604,7 +637,10 @@ function raceFrame(now, dt) {
     const elapsed = state.mode === 'countdown' ? 0 : (state.finishTime ?? now - state.startAt);
     $('#hud-time').textContent = fmtTime(elapsed);
     $('#hud-lap').textContent = `${Math.min(me.laps.lap + 1, state.laps)}/${state.laps}`;
-    $('#hud-speed').textContent = Math.round(Math.abs(me.driving.speed) * 3.6);
+    const kmh = Math.abs(me.driving.speed) * 3.6;
+    $('#hud-speed').textContent = Math.round(kmh);
+    $('#needle').style.transform = `rotate(${-120 + Math.min(kmh / 170, 1) * 240}deg)`;
+    $('#gauge-arc').style.strokeDashoffset = String(251 - Math.min(kmh / 170, 1) * 188);
     $('#hud-pos').textContent = amAhead() ? '1st' : '2nd';
     if (state.kind === 'online' && r) $('#hud-rival').textContent = now - r.lastSeen > 3000 ? `${CARS[r.id].name}: connection slow…` : `vs ${CARS[r.id].name}`;
     $('#wrongway').classList.toggle('hidden', !out.wrongWay || state.mode !== 'racing');
@@ -612,14 +648,14 @@ function raceFrame(now, dt) {
     meter.querySelector('i').style.width = `${Math.min(c / 1.8, 1) * 100}%`; meter.classList.toggle('lvl2', c > 1.8);
     drawMinimap();
   }
-  updateCamera(dt, me.driving.speed, out);
+  updateCamera(dt, me.driving.speed, out, now);
 }
 
-addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); particles.resize(); });
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); view.setSize(innerWidth, innerHeight); particles.resize(); });
 
 // Invite link: ?join=CODE goes straight to joining.
 const invite = new URLSearchParams(location.search).get('join');
 if (invite) { show('#join'); $('#join-code').value = invite; joinRace(invite); } else show('#menu');
 
 // Dev-only handle for debugging in the browser console.
-if (import.meta.env.DEV) window.__game = { state, cars, renderer, scene, camera, get world() { return world; }, loadWorld, clock, input, feed: handleMessage, startRace };
+if (import.meta.env.DEV) window.__game = { state, cars, renderer, scene, camera, view, applyQuality, settings, get world() { return world; }, loadWorld, clock, input, feed: handleMessage, startRace };
