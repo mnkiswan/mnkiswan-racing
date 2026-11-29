@@ -21,10 +21,11 @@ const FLAT = ROAD_WIDTH / 2 + 9; // flat verge either side of the road
  */
 export function terrainHeight(x, z, d, env, ry = 0) {
   const s = smooth(FLAT, FLAT + 45, d);
-  let h = ry + (landHeight(x, z, env) - ry) * s + s * (fbm(x * 0.011 + 3, z * 0.011) * 15 + 2.5);
+  const hill = env.hillAmp ?? 15, peak = env.mountainAmp ?? 110; // each map has its own landforms
+  let h = ry + (landHeight(x, z, env) - ry) * s + s * (fbm(x * 0.011 + 3, z * 0.011) * hill + hill / 6);
   if (d < ROAD_WIDTH / 2 + 2) h -= 0.3 * smooth(ROAD_WIDTH / 2 + 2, ROAD_WIDTH / 2, d); // keep the ground just under the tarmac
   const r = Math.hypot(x, z), r0 = (env.__R || 180) + 120;
-  h += smooth(r0, r0 + 220, r) * (30 + fbm(x * 0.0045 + 9, z * 0.0045) * 110);
+  h += smooth(r0, r0 + 220, r) * (peak * 0.27 + fbm(x * 0.0045 + 9, z * 0.0045) * peak);
   if (env.river) {
     // A river gorge: carves down to the water whatever the land does (the road crosses on a bridge).
     const R = env.river, cut = smooth(R.width * 1.8, R.width * 0.55, polylineDist(x, z, R.points));
@@ -97,11 +98,13 @@ export function createTerrain(group, track, def, quality) {
   const grass = new THREE.Color(env.ground), dark = grass.clone().multiplyScalar(0.62), light = grass.clone().multiplyScalar(1.05).lerp(new THREE.Color(0xd9d77a), 0.12);
   const dirt = new THREE.Color(env.dirt || 0x9c7a50), rock = new THREE.Color(env.rock || 0x8c8a86), snow = new THREE.Color(0xf4f6fa);
   const sand = new THREE.Color(env.sand?.color || 0xe8d6a6), c = new THREE.Color();
+  const patchCol = new THREE.Color(env.patch ? env.patch[0] : 0);
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i), f = field(x, z), d = f.d, h = terrainHeight(x, z, d, env, f.ry);
     pos.setY(i, h);
     const n = fbm(x * 0.05, z * 0.05, 3), n2 = fbm(x * 0.3 + 5, z * 0.3, 2);
     c.copy(dark).lerp(light, n);                                    // patchy grass
+    if (env.patch) c.lerp(patchCol, smooth(0.45, 0.75, fbm(x * 0.018 + 7, z * 0.018 - 3, 3)) * env.patch[1]); // map-specific patches
     c.lerp(dirt, smooth(ROAD_WIDTH / 2 + 3.5, ROAD_WIDTH / 2 + 1.5, d) * 0.85); // worn verge by the kerb
     c.lerp(rock, smooth(28, 55, h) * (0.6 + n2 * 0.4));             // rocky slopes
     c.lerp(snow, smooth(85, 120, h));                               // snowy peaks
@@ -186,7 +189,8 @@ function addRiver(group, env) {
 const windTime = { value: 0 };
 function addGrass(group, track, env, heightAt, dist, count) {
   const tex = grassTexture();
-  const mat = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.9 });
+  // Grass glows a little by itself: with a low sun or at night, up-facing normals would leave it black.
+  const mat = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.9, emissiveMap: tex, emissive: new THREE.Color(env.night ? 0x4a5f78 : 0x6f8a4a), emissiveIntensity: env.night ? 0.55 : 0.4 });
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = windTime;
     sh.vertexShader = `uniform float uTime;\n${sh.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>

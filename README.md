@@ -36,6 +36,8 @@ road in your sweetheart's race.
 The grand tours are long, flowing routes with real elevation: the road follows the land, bridges are built
 automatically where it crosses a river gorge, and a lap takes about two minutes. Races are 1, 2, 3 or 5 laps.
 
+Every map has its own look: its own road, kerb and barrier colours, ground colours, hills or mountains, and lighting.
+
 ## How online play works
 
 Online play is peer-to-peer (WebRTC, via [PeerJS](https://peerjs.com/)). The free PeerJS server only
@@ -69,9 +71,20 @@ Without these variables the game still works, but only for players whose network
 | Steer | A D / ← → | ◀ ▶ |
 | Drift (handbrake) | Space | Drift |
 | Use power-up | E / Shift | 🎁 button |
-| Emotes ❤️ 😘 😉 🌹 | 1 2 3 4 | emote bar |
+| Emotes ❤️ 😘 😉 🌹 | 1 2 3 4 | 💬 panel |
+| Flirt lines & emotes panel | Q | 💬 |
+| Beep-beep honk | H | 📯 |
+| Heart trail (4 s) | T | 💖 |
+| Shared radio: next station | M | 📻 |
 | Back on the road | R | ↺ |
 | Pause | Esc / P | ❚❚ |
+
+**Flirting & teasing:** honk at each other, send a flirt line (it pops up as a speech bubble over your kart),
+or leave a trail of hearts behind you. In a Love Race your kart teases automatically when you overtake (or get
+overtaken). Against the computer, your sweetheart answers back.
+
+**Shared radio:** 📻 switches the music station (Love FM, Sunset Radio, Lantern Lounge, Heartbeat 99,
+Ice Cream Date, Slow Dance, or off). Online, changing the station changes it for both of you.
 
 **Drifting:** hold the handbrake while steering through a corner. The meter under your speed fills
 blue, then orange; let go for a mini-turbo (bigger when orange).

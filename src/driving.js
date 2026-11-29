@@ -58,9 +58,11 @@ export function createDriving(car, track, colliders) {
 
     // Steering (stronger while drifting); grip pulls the slide back in line with the nose.
     const turnGrip = Math.min(Math.abs(fwd) / 6, 1) * (1 - Math.min(Math.abs(fwd) / BOOST_SPEED, 1) * 0.35);
+    // Even when (almost) stopped, e.g. nose against a barrier, gas or brake lets you turn out of it.
+    const turnAbility = Math.max(turnGrip, enabled && (up || down) ? 0.5 : 0);
     // Velocity keeps its world direction while the nose turns; grip then bleeds off the sideways part.
     vx = fx * fwd + lx; vz = fz * fwd + lz;
-    car.rotation.y += steer * STEER * turnGrip * Math.sign(fwd || 1) * dt * (drifting ? 1.3 : 1);
+    car.rotation.y += steer * STEER * turnAbility * (Math.abs(fwd) < 1 ? (down ? -1 : 1) : Math.sign(fwd)) * dt * (drifting ? 1.3 : 1);
     const grip = slipTime > 0 ? 1.2 : drifting ? DRIFT_GRIP : onRoad ? GRIP : GRASS_GRIP;
     if (slipTime > 0) { slipTime -= dt; car.rotation.y += Math.sin(slipTime * 18) * dt * 2.2; }
     if (spinTime > 0) { car.rotation.y += 11 * dt; }
@@ -141,7 +143,7 @@ export function createDriving(car, track, colliders) {
     /** Power-up effects. */
     boost(seconds) { boostTime = Math.max(boostTime, seconds); out.pendingBoost = true; },
     spin(seconds = 0.9) { spinTime = seconds; },
-    slip(seconds = 1.1) { if (slipTime <= 0) { slipTime = seconds; vx *= 0.75; vz *= 0.75; } },
+    slip(seconds = 1.1) { if (slipTime <= 0) { slipTime = seconds; vx *= 0.75; vz *= 0.75; return true; } return false; },
     pull(nx, nz, seconds = 2.5) { pullTime = seconds; pullX = nx; pullZ = nz; },
     /** Extra top speed while drafting behind your sweetheart (Together mode). */
     set slipstream(v) { slipstream = v; },

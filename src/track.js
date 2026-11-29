@@ -35,13 +35,13 @@ export function createTrack(scene, def) {
 
   // --- road surface ---
   const road = ribbon(pts, normals, -ROAD_WIDTH / 2, ROAD_WIDTH / 2, 0.03, length / 12);
-  const [roadMap, roadBump] = roadTextures();
+  const [roadMap, roadBump] = roadTextures(def.env.road);
   road.material = new THREE.MeshStandardMaterial({ map: roadMap, bumpMap: roadBump, bumpScale: 1.5, roughness: 0.86, metalness: 0 });
   road.receiveShadow = true;
   scene.add(road);
 
   // --- raised red/white kerbs (a gentle hump, not a flat stripe) ---
-  const kerbMat = new THREE.MeshStandardMaterial({ map: kerbTexture(), roughness: 0.55 });
+  const kerbMat = new THREE.MeshStandardMaterial({ map: kerbTexture(def.env.kerb), roughness: 0.55 });
   for (const side of [-1, 1]) {
     const k = kerb(pts, normals, side, length / 4);
     k.material = kerbMat; k.receiveShadow = true; k.castShadow = false; scene.add(k);
@@ -59,7 +59,7 @@ export function createTrack(scene, def) {
       spots.push({ x: pts[i].x + normals[i].x * side * d, y: pts[i].y, z: pts[i].z + normals[i].z * side * d, h: Math.atan2(tangents[i].x, tangents[i].z) });
     }
     const geo = new THREE.BoxGeometry(0.35, 0.95, 3.1);
-    const mat = new THREE.MeshStandardMaterial({ map: barrierTexture(), roughness: 0.5 });
+    const mat = new THREE.MeshStandardMaterial({ map: barrierTexture(def.env.barrier), roughness: 0.5 });
     const inst = new THREE.InstancedMesh(geo, mat, Math.max(1, spots.length));
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
     spots.forEach((p, i) => { inst.setMatrixAt(i, m.compose(v.set(p.x, p.y + 0.47, p.z), q.setFromAxisAngle(up, p.h), one)); barriers.push({ x: p.x, z: p.z, r: 1.0 }); });
@@ -180,10 +180,10 @@ function canvasTexture(w, h, draw, repeat = true) {
   return t;
 }
 
-function roadTextures() {
+function roadTextures(base = '#4a4b52') {
   const W = 512, H = 512;
   const map = canvasTexture(W, H, (g) => {
-    g.fillStyle = '#4a4b52'; g.fillRect(0, 0, W, H);
+    g.fillStyle = base; g.fillRect(0, 0, W, H);
     for (let i = 0; i < 26000; i++) { const s = 60 + Math.random() * 80; g.fillStyle = `rgba(${s},${s},${s + 4},${0.25 + Math.random() * 0.35})`; g.fillRect(Math.random() * W, Math.random() * H, 1 + Math.random() * 2, 1 + Math.random() * 2); }
     // darker racing line / tyre wear
     for (const x of [W * 0.33, W * 0.67]) { const gr = g.createLinearGradient(x - 50, 0, x + 50, 0); gr.addColorStop(0, 'rgba(20,20,24,0)'); gr.addColorStop(0.5, 'rgba(20,20,24,0.22)'); gr.addColorStop(1, 'rgba(20,20,24,0)'); g.fillStyle = gr; g.fillRect(x - 50, 0, 100, H); }
@@ -200,9 +200,9 @@ function roadTextures() {
   bump.colorSpace = THREE.NoColorSpace; bump.repeat.set(4, 4);
   return [map, bump];
 }
-function barrierTexture() {
+function barrierTexture([c1, c2] = ['#d8262a', '#f4f1ea']) {
   return canvasTexture(256, 64, (g) => {
-    for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#f4f1ea' : '#d8262a'; g.fillRect(i * 32, 0, 32, 64); }
+    for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? c2 : c1; g.fillRect(i * 32, 0, 32, 64); }
     g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(0, 0, 256, 4); g.fillRect(0, 60, 256, 4);
   });
 }
@@ -221,8 +221,8 @@ function kerb(pts, normals, side, uLength) {
   const m = new THREE.Mesh(g); m.material = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide }); m.userData.road = true;
   return m;
 }
-function kerbTexture() {
-  return canvasTexture(16, 64, (g, w, h) => { g.fillStyle = '#e23b3b'; g.fillRect(0, 0, w, h / 2); g.fillStyle = '#f7f3ea'; g.fillRect(0, h / 2, w, h / 2); });
+function kerbTexture([c1, c2] = ['#e23b3b', '#f7f3ea']) {
+  return canvasTexture(16, 64, (g, w, h) => { g.fillStyle = c1; g.fillRect(0, 0, w, h / 2); g.fillStyle = c2; g.fillRect(0, h / 2, w, h / 2); });
 }
 function boostTexture() {
   const t = canvasTexture(64, 128, (g, w, h) => {

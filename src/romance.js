@@ -14,7 +14,8 @@ function heartGeometry(s) {
   const g = new THREE.ExtrudeGeometry(heartShape(s), { depth: 0.22 * s, bevelEnabled: true, bevelSize: 0.12 * s, bevelThickness: 0.12 * s, bevelSegments: 3, curveSegments: 14 });
   g.center(); return g;
 }
-const heartMat = () => new THREE.MeshPhysicalMaterial({ color: 0xff4f8b, emissive: 0xff2f6e, emissiveIntensity: 0.9, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.1 });
+// Always bright pink, whatever the lighting (no black silhouettes against the sun).
+const heartMat = () => { const m = new THREE.MeshBasicMaterial({ color: 0xff4f8b }); m.color.multiplyScalar(1.6); return m; };
 
 export const ITEMS = {
   kiss: { icon: '💋', name: 'Blow a kiss', hint: 'A homing heart that makes your sweetheart spin' },
@@ -158,6 +159,16 @@ function petalPatchTexture() {
 
 // ---------- emotes ----------
 export const EMOTES = ['❤️', '😘', '😉', '🌹'];
+export const PHRASES = ['Catch me if you can 😜', 'Love you 💕', 'Too slow, darling! 😏', 'Wait for me 🥺', 'Nice drift! 😍', "You're cute when you lose 😘", 'Race you to the arch! 🏁', 'Eyes on the road… not me 😉'];
+export const REPLIES = ['Oh you wish 😏', 'Love you more 💗', 'Coming for you! 😤', 'Aww 🥰', 'Hehe 😘', 'Not fair! 🙈'];
+export const OVERTAKE = ['Bye bye! 😜', 'See you at the finish 💋', 'Keep up, cutie 😏', 'Missed me? 😘'];
+export const PASSED = ['Hey! Wait for me 🥺', 'Not fair! 😤', "I'm coming back! 💪"];
+export const STATIONS = [
+  { name: 'Love FM', file: 'love-race-1' }, { name: 'Sunset Radio', file: 'love-race-2' },
+  { name: 'Lantern Lounge', file: 'love-race-3' }, { name: 'Heartbeat 99', file: 'love-race-4' },
+  { name: 'Ice Cream Date', file: 'ice-cream-date', intro: 'ice-cream-date-intro' }, { name: 'Slow Dance', file: 'next-to-you' },
+  { name: 'Radio off', file: null },
+];
 export function createEmotes(scene) {
   const live = [];
   const textures = new Map();
@@ -175,14 +186,33 @@ export function createEmotes(scene) {
       const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex(e), transparent: true, depthWrite: false }));
       s.scale.setScalar(2.2); s.renderOrder = 5; scene.add(s); live.push({ s, car, t: 0 });
     },
-    clear() { for (const l of live) { scene.remove(l.s); l.s.material.dispose(); } live.length = 0; },
+    /** A speech bubble with a line of text above a kart. */
+    say(car, text) {
+      const cv = document.createElement('canvas'); cv.width = 768; cv.height = 160; const g = cv.getContext('2d');
+      g.font = '600 52px Fredoka, sans-serif';
+      const w = Math.min(740, g.measureText(text).width + 70);
+      g.fillStyle = '#fffaf4'; g.strokeStyle = '#ff5c8a'; g.lineWidth = 8;
+      const x = (768 - w) / 2; g.beginPath(); g.roundRect(x, 8, w, 112, 40); g.fill(); g.stroke();
+      g.beginPath(); g.moveTo(384 - 18, 118); g.lineTo(384, 150); g.lineTo(384 + 18, 118); g.fill();
+      g.fillStyle = '#c2185b'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 384, 66);
+      const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, depthTest: false }));
+      s.scale.set(7.2, 1.5, 1); s.renderOrder = 6; scene.add(s);
+      live.push({ s, car, t: -0.9, bubble: true }); // lives a little longer than emojis
+    },
+    clear() { for (const l of live) { scene.remove(l.s); l.s.material.map?.dispose?.(); l.s.material.dispose(); } live.length = 0; },
     update(dt) {
       for (let i = live.length - 1; i >= 0; i--) {
         const l = live[i]; l.t += dt;
-        l.s.position.set(l.car.position.x, l.car.position.y + 3.2 + l.t * 1.2, l.car.position.z);
-        l.s.material.opacity = Math.min(1, 2.2 - l.t * 1.2);
-        l.s.scale.setScalar(2.2 + Math.sin(Math.min(l.t * 8, Math.PI)) * 0.6);
-        if (l.t > 1.8) { scene.remove(l.s); l.s.material.dispose(); live.splice(i, 1); }
+        if (l.bubble) {
+          l.s.position.set(l.car.position.x, l.car.position.y + 4.6 + Math.max(0, l.t) * 0.3, l.car.position.z);
+          l.s.material.opacity = Math.min(1, 2.2 - l.t * 1.2);
+        } else {
+          l.s.position.set(l.car.position.x, l.car.position.y + 3.2 + l.t * 1.2, l.car.position.z);
+          l.s.material.opacity = Math.min(1, 2.2 - l.t * 1.2);
+          l.s.scale.setScalar(2.2 + Math.sin(Math.min(l.t * 8, Math.PI)) * 0.6);
+        }
+        if (l.t > 1.8) { scene.remove(l.s); l.s.material.map?.dispose?.(); l.s.material.dispose(); live.splice(i, 1); }
       }
     },
   };

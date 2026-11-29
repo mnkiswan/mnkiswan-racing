@@ -376,3 +376,34 @@ body.touch-ui .hud-box.right .speed-mini { display: block; }
   .finale-panel { padding: 10px 14px; } .finale-panel h2 { font-size: 20px; } #result-lines { font-size: 13px; }
 }
 @media (max-height: 500px) and (max-width: 640px) { .track-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ===================== Social bar, flirt panel, radio ===================== */
+#social { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 8px; pointer-events: auto; }
+#social button { width: 46px; height: 46px; padding: 0; border-radius: 50%; font-size: 22px; background: #2a1d26b0; box-shadow: none; border: 2px solid #ffffff44; }
+#social button.on { background: #ff5c8acc; border-color: #fff; }
+#chat-panel { position: absolute; left: 50%; bottom: 72px; transform: translateX(-50%); pointer-events: auto; width: min(420px, 92vw);
+  background: #fffaf6f2; border-radius: 18px; padding: 10px; box-shadow: 0 10px 30px #0006; display: flex; flex-direction: column; gap: 8px; }
+#chat-panel .emote-row { display: flex; gap: 8px; justify-content: center; position: static; transform: none; }
+#chat-panel .emote-row button { width: 46px; height: 46px; padding: 0; border-radius: 50%; font-size: 24px; background: #ffe3ec; box-shadow: none; border: 0; }
+.phrases { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.phrases button { font-size: 13px; padding: 8px 6px; border-radius: 12px; background: #fff0f5; box-shadow: 0 2px 0 #e8a6bb; color: #8a1c4a; }
+#radio-name { position: absolute; left: 50%; bottom: 70px; transform: translateX(-50%); font-size: 14px; font-weight: 700; color: #fff;
+  text-shadow: 0 1px 4px #000; opacity: 0; transition: opacity .4s; white-space: nowrap; }
+#radio-name.show { opacity: 1; }
+#emotes { position: static; transform: none; }
+
+/* touch: social bar at the top (landscape) or down the left side (portrait) */
+@media (orientation: landscape) {
+  body.touch-ui #social { top: 8px; bottom: auto; left: calc(50% + 50px); transform: none; gap: 5px; }
+  body.touch-ui #social button { width: 36px; height: 36px; font-size: 17px; }
+  body.touch-ui #chat-panel { top: 52px; bottom: auto; max-height: calc(100vh - 140px); overflow-y: auto; }
+  body.touch-ui #radio-name { top: 80px; bottom: auto; }
+}
+@media (orientation: portrait) {
+  body.touch-ui #social { flex-direction: column; left: 8px; top: 176px; bottom: auto; transform: none; }
+  body.touch-ui #social button { width: 40px; height: 40px; font-size: 19px; }
+  body.touch-ui #chat-panel { top: 230px; bottom: auto; }
+  body.touch-ui #radio-name { top: 200px; bottom: auto; }
+}
+
+#chat-panel #emotes { position: static !important; transform: none !important; flex-direction: row !important; top: auto !important; left: auto !important; right: auto !important; bottom: auto !important; }

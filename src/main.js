@@ -16,9 +16,9 @@ import { createAI } from './ai.js';
 import { createParticles, carParticles, createSkids } from './effects.js';
 import { createRenderer } from './render.js';
 import { createEnvironment } from './environment.js';
-import { playMusic, sfx, beep, createEngine, setVolumes } from './audio.js';
+import { playMusic, sfx, beep, createEngine, setVolumes, honk } from './audio.js';
 import { loadSettings, saveSettings, resolveQuality, QUALITY, getBest, setBest } from './settings.js';
-import { createCollectibles, createItemFx, createEmotes, createAmbience, rollItem, ITEMS, EMOTES } from './romance.js';
+import { createCollectibles, createItemFx, createEmotes, createAmbience, rollItem, ITEMS, EMOTES, PHRASES, REPLIES, OVERTAKE, PASSED, STATIONS } from './romance.js';
 import { createFinale, saveMemory } from './finale.js';
 
 const $ = (s) => document.querySelector(s);
@@ -139,7 +139,7 @@ const state = {
   myCar: 'mnki', trackId: 'blossom', laps: settings.laps,
   me: null, rival: null,
   partnerNote: '',
-  love: 0, partnerLove: 0, hearts: 0,
+  love: 0, partnerLove: 0, hearts: 0, trails: {}, station: -1,
   startAt: 0, finishTime: null, wantRematch: { me: false, them: false },
 };
 let net = null, finale = null;
@@ -298,8 +298,75 @@ addEventListener('keydown', (e) => {
   }
   const em = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3 }[e.code];
   if (em !== undefined && current === null) sendEmote(em);
+  if (current === null && state.me) {
+    if (e.code === 'KeyH') sendHonk();
+    if (e.code === 'KeyT') sendTrail();
+    if (e.code === 'KeyM') nextStation();
+    if (e.code === 'KeyQ') toggleChat();
+  }
 });
-document.querySelectorAll('#emotes button').forEach((b) => b.addEventListener('click', () => sendEmote(Number(b.dataset.emote))));
+document.querySelectorAll('#emotes button').forEach((b) => b.addEventListener('click', () => { sendEmote(Number(b.dataset.emote)); toggleChat(false); }));
+
+// ---------- flirting & teasing: honk, flirt lines, heart trail, shared radio ----------
+const phraseBox = $('#phrases');
+PHRASES.forEach((p, i) => { const b = document.createElement('button'); b.textContent = p; b.addEventListener('click', () => { sendPhrase(i); toggleChat(false); }); phraseBox.appendChild(b); });
+function toggleChat(open) {
+  const panel = $('#chat-panel'), show = open ?? panel.classList.contains('hidden');
+  panel.classList.toggle('hidden', !show); $('#btn-chat').classList.toggle('on', show);
+}
+$('#btn-chat').addEventListener('click', () => toggleChat());
+$('#btn-honk').addEventListener('click', () => sendHonk());
+$('#btn-trail').addEventListener('click', () => sendTrail());
+$('#btn-radio').addEventListener('click', () => nextStation());
+const cool = {};
+const ready = (k, ms) => { const t = performance.now(); if ((cool[k] || 0) > t) return false; cool[k] = t + ms; return true; };
+const partnerCar = () => (state.rival ? cars[state.rival.id] : null);
+function cpuAnswers(fn, chance = 0.6) { if (state.kind === 'cpu' && state.rival && Math.random() < chance) setTimeout(() => { if (state.rival && state.mode !== 'menu') fn(); }, 700 + Math.random() * 900); }
+
+function sendHonk() {
+  if (!state.me || !ready('honk', 700)) return;
+  honk(); emotes.show(cars[state.myCar], '📯');
+  if (state.kind === 'online') net?.send({ t: 'honk' });
+  cpuAnswers(() => { honk(0.22); emotes.show(partnerCar(), '📯'); }, 0.4);
+}
+function sendPhrase(i) {
+  if (!state.me || !ready('chat', 900)) return;
+  emotes.say(cars[state.myCar], PHRASES[i]); sfx('pop', { volume: 0.5, rate: 1.5 });
+  if (state.kind === 'online') net?.send({ t: 'chat', i });
+  cpuAnswers(() => emotes.say(partnerCar(), REPLIES[Math.floor(Math.random() * REPLIES.length)]));
+}
+function sendTrail() {
+  if (!state.me || !ready('trail', 4500)) return;
+  state.trails[state.myCar] = performance.now() + 4000; sfx('achievement', { volume: 0.4, rate: 1.5 });
+  $('#btn-trail').classList.add('on'); setTimeout(() => $('#btn-trail').classList.remove('on'), 4000);
+  if (state.kind === 'online') net?.send({ t: 'trail' });
+}
+/** Radio: the music both of you hear. Changing the station changes it for your sweetheart too. */
+function setStation(i, by) {
+  state.station = i;
+  const st = STATIONS[i];
+  if (st.file) playMusic(st.file, st.intro || null); else playMusic(null);
+  const label = $('#radio-name');
+  label.textContent = `📻 ${by ? `${by} tuned to ` : ''}${st.name}${st.file ? ' 🎶' : ''}`;
+  label.classList.add('show'); clearTimeout(setStation.t); setStation.t = setTimeout(() => label.classList.remove('show'), 2600);
+}
+function nextStation() {
+  if (!state.me || !ready('radio', 300)) return;
+  const i = ((state.station ?? -1) + 1) % STATIONS.length;
+  setStation(i);
+  if (state.kind === 'online') net?.send({ t: 'radio', i });
+}
+/** Tease automatically when you overtake each other (Love Race). */
+function overtakeTease(now) {
+  if (state.gameMode !== 'race' || !state.rival || state.mode !== 'racing' || now - state.startAt < 4000) return;
+  const ahead = amAhead();
+  if (state.wasAhead !== undefined && ahead !== state.wasAhead && ready('tease', 6000)) {
+    if (ahead) { const line = OVERTAKE[Math.floor(Math.random() * OVERTAKE.length)]; emotes.say(cars[state.myCar], line); if (state.kind === 'online') net?.send({ t: 'say', text: line }); }
+    else if (state.kind === 'cpu') emotes.say(partnerCar(), OVERTAKE[Math.floor(Math.random() * OVERTAKE.length)]);
+    else emotes.say(cars[state.myCar], PASSED[Math.floor(Math.random() * PASSED.length)]);
+  }
+  state.wasAhead = ahead;
+}
 
 // ---------- networking ----------
 function makeNet() {
@@ -386,6 +453,11 @@ async function handleMessage(m) {
     case 'pong': clock.rtt = performance.now() - m.ts; break;
     case 'finish': if (r) { r.finishTime = m.time; updateResults(); } break;
     case 'emote': if (r) { emotes.show(cars[r.id], EMOTES[m.e]); sfx('pop', { volume: 0.6, rate: 1.3 }); } break;
+    case 'honk': if (r) { honk(0.3); emotes.show(cars[r.id], '📯'); } break;
+    case 'chat': if (r && PHRASES[m.i]) { emotes.say(cars[r.id], PHRASES[m.i]); sfx('pop', { volume: 0.5, rate: 1.5 }); } break;
+    case 'say': if (r && typeof m.text === 'string') emotes.say(cars[r.id], m.text.slice(0, 40)); break;
+    case 'trail': if (r) state.trails[r.id] = performance.now() + 4000; break;
+    case 'radio': if (STATIONS[m.i]) setStation(m.i, r ? NAME[r.id] : ''); break;
     case 'heart': collect.takeHeart(m.i); break;
     case 'box': collect.takeBox(m.i); break;
     case 'item': remoteItem(m); break;
@@ -474,7 +546,7 @@ function startRace(kind) {
   const s = track.startSlot(mySlot); driving.place(s.pos, s.heading);
   state.me = { driving, laps: createLapCounter(track.N, state.laps), lapStart: 0, bestLap: null, engine: createEngine(enginePitch(state.myCar)), out: {}, item: null };
   state.finishTime = null; state.wantRematch = { me: false, them: false };
-  state.love = 0; state.partnerLove = 0; state.hearts = 0;
+  state.love = 0; state.partnerLove = 0; state.hearts = 0; state.trails = {}; state.station = -1; state.wasAhead = undefined; toggleChat(false);
   clock.samples = []; clock.offset = null;
   particles.clear(); skids.clear();
   collect.build(track, together ? 'together' : 'race');
@@ -746,7 +818,7 @@ function raceFrame(now, dt) {
   if (touchUI && settings.autoGas) input.up = state.mode === 'racing' && !input.down; // phones: gas is automatic
   if (input.respawn) { input.respawn = false; if (state.mode === 'racing') me.driving.respawn(); }
   if (input.item) { input.item = false; useItem(); }
-  if (itemFx.onPetals(myCar.position)) me.driving.slip(1.1);
+  if (itemFx.onPetals(myCar.position) && me.driving.slip(1.1)) { banner('🌹 Slipped on rose petals!', 1100); emotes.show(myCar, '😵'); }
   const out = me.driving.update(dt, input, state.mode === 'racing');
   me.out = out;
   if (out.stuck) { me.driving.respawn(); banner('Back on track', 900); }
@@ -833,6 +905,14 @@ function raceFrame(now, dt) {
       if (now - (state.lastCarBump || 0) > 400) { sfx('bonk', { volume: 0.6, rate: 0.8 }); shake = 0.25; state.lastCarBump = now; if (together) emotes.show(myCar, '😳'); }
     }
   }
+
+  // --- heart trails & overtake teasing ---
+  for (const [id, until] of Object.entries(state.trails)) {
+    if (now > until || !cars[id].visible) continue;
+    const c = cars[id];
+    if (Math.random() < dt * 30) particles.emit(c.position.x + Math.sin(c.rotation.y) * 2.2 + (Math.random() - 0.5), c.position.y + 1.2, c.position.z + Math.cos(c.rotation.y) * 2.2 + (Math.random() - 0.5), 0, 0.8, 0, Math.random() < 0.5 ? 0xff4f8b : 0xffb3cc, 0.9, 1.6);
+  }
+  overtakeTease(now);
 
   // --- network: 30 position updates a second, ping every 2 s ---
   if (state.kind === 'online' && net) {

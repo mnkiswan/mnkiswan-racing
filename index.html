@@ -129,6 +129,7 @@
         <summary>How to play</summary>
         <p><b>W / ↑</b> go · <b>S / ↓</b> brake · <b>A D / ← →</b> steer · <b>Space</b> drift (hold through a corner, let go for a mini-turbo)<br>
         <b>E / Shift</b> use your power-up · <b>1 2 3 4</b> send ❤️ 😘 😉 🌹 · <b>R</b> back on the road · <b>Esc</b> pause<br>
+        <b>Q</b> flirt lines · <b>H</b> honk 📯 · <b>T</b> heart trail 💖 · <b>M</b> radio 📻 (changes the music for both of you)<br>
         <b>Love boxes</b> 🎁 give power-ups: 💋 a homing kiss spins your sweetheart, 🌹 petals make them slide, 💘 cupid's arrow boosts you, 🤗 a hug pulls you to them.<br>
         <b>Together:</b> stay close to fill the love meter; drive side by side to "hold hands"; draft behind each other for extra speed.</p>
       </details>
@@ -196,9 +197,19 @@
     </div>
     <div id="love-meter" class="hidden"><div class="love-fill" id="love-fill"></div><span id="love-text">💞 0%</span><em id="love-bonus"></em></div>
     <button id="item-slot" class="hidden" data-touch="item" aria-label="Use power-up"><span id="item-icon"></span><small id="item-key">E</small></button>
-    <div id="emotes">
-      <button data-emote="0" title="1">❤️</button><button data-emote="1" title="2">😘</button><button data-emote="2" title="3">😉</button><button data-emote="3" title="4">🌹</button>
+    <div id="social">
+      <button id="btn-radio" title="Radio (M) — changes for both of you">📻</button>
+      <button id="btn-honk" title="Honk (H)">📯</button>
+      <button id="btn-chat" title="Flirt (Q)">💬</button>
+      <button id="btn-trail" title="Heart trail (T)">💖</button>
     </div>
+    <div id="chat-panel" class="hidden">
+      <div id="emotes" class="emote-row">
+        <button data-emote="0" title="1">❤️</button><button data-emote="1" title="2">😘</button><button data-emote="2" title="3">😉</button><button data-emote="3" title="4">🌹</button>
+      </div>
+      <div class="phrases" id="phrases"></div>
+    </div>
+    <div id="radio-name"></div>
     <button class="pause-btn" id="btn-pause" aria-label="Pause">❚❚</button>
     <button class="respawn-btn" data-touch="respawn" aria-label="Back on track">↺</button>
     <div id="fps" class="hidden"></div>

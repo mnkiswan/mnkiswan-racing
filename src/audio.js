@@ -114,3 +114,18 @@ export function createEngine(pitch = 1) {
     },
   };
 }
+
+/** A cute two-tone "beep beep" horn. */
+export function honk(volume = 0.35) {
+  if (!ctx) return;
+  const t0 = ctx.currentTime;
+  for (const [start, f] of [[0, 520], [0.16, 520]]) {
+    for (const mul of [1, 1.26]) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'square'; o.frequency.value = f * mul;
+      g.gain.setValueAtTime(0, t0 + start); g.gain.linearRampToValueAtTime(volume * 0.5, t0 + start + 0.01);
+      g.gain.setValueAtTime(volume * 0.5, t0 + start + 0.1); g.gain.exponentialRampToValueAtTime(0.001, t0 + start + 0.14);
+      o.connect(g).connect(sfxGain); o.start(t0 + start); o.stop(t0 + start + 0.15);
+    }
+  }
+}
