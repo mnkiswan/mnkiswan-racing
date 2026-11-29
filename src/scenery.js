@@ -13,7 +13,8 @@ export async function createScenery(group, track, def, quality) {
   const terrain = createTerrain(group, track, def, quality);
   track.heightAt = terrain.heightAt;
   animated.push(terrain.update);
-  const groundY = (x, z) => terrain.heightAt(x, z, track.nearest({ x, z }).dist);
+  const groundY = (x, z) => terrain.heightAt(x, z);
+  buildBridges(group, track, terrain, colliders);
 
   let seed = 7; const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647); // same layout for both players
   const inWater = (z, r) => env.water && z - r < env.sand.z + 4;
@@ -96,7 +97,7 @@ export async function createScenery(group, track, def, quality) {
     group.add(pts);
     animated.push((t) => { pts.material.size = 3.2 + Math.sin(t * 7) * 0.08; });
   }
-  jobs.push(buildInstances(group, placements));
+  jobs.push(buildInstances(group, placements, track.length > 1800 ? 220 : 100)); // bigger chunks on long maps = fewer draw calls
 
   for (let k = 0; k < (def.balloons || 0); k++) {
     const bx = -150 + rand() * 300, by = 35 + rand() * 25, bz = -150 + rand() * 300, phase = rand() * 6;
@@ -114,8 +115,7 @@ export async function createScenery(group, track, def, quality) {
  * Loads each model once and draws its copies with InstancedMeshes, one per 100 m chunk of the map,
  * so chunks behind the camera are skipped by frustum culling.
  */
-const CHUNK = 100;
-async function buildInstances(group, placements) {
+async function buildInstances(group, placements, CHUNK = 100) {
   const byModel = new Map();
   for (const p of placements) {
     const key = `${p.path}|${Math.floor(p.x / CHUNK)}|${Math.floor(p.z / CHUNK)}`;
@@ -191,4 +191,56 @@ function wrap(g, text, max) {
   const words = String(text).split(/\s+/), lines = []; let cur = '';
   for (const w of words) { const t = cur ? `${cur} ${w}` : w; if (g.measureText(t).width > max && cur) { lines.push(cur); cur = w; } else cur = t; }
   if (cur) lines.push(cur); return lines;
+}
+
+/**
+ * Bridges: wherever the ground under the road drops away (a river gorge, a valley), add railings,
+ * stone pillars and a deck edge, plus colliders so karts can't drive off the side.
+ */
+function buildBridges(group, track, terrain, colliders) {
+  const posts = [], pillars = [], deck = [];
+  const N = track.N, step = Math.max(1, Math.round(2.2 / (track.length / N)));
+  let onBridge = false;
+  for (let i = 0; i < N; i += step) {
+    const p = track.pts[i], ground = terrain.heightAt(p.x, p.z);
+    const bridge = ground < p.y - 2.2;
+    if (!bridge) { onBridge = false; continue; }
+    const n = track.normals[i];
+    for (const side of [-1, 1]) {
+      const d = ROAD_WIDTH / 2 + 1.25, x = p.x + n.x * side * d, z = p.z + n.z * side * d;
+      posts.push({ x, y: p.y, z, i }); colliders.push({ x, z, r: 0.75 });
+      if (i % (step * 6) === 0) pillars.push({ x: p.x + n.x * side * (ROAD_WIDTH / 2 - 0.5), z: p.z + n.z * side * (ROAD_WIDTH / 2 - 0.5), top: p.y - 0.6, bottom: terrain.heightAt(x, z) - 2 });
+    }
+    deck.push(i);
+    onBridge = true;
+  }
+  if (!posts.length) return;
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+  const white = new THREE.MeshStandardMaterial({ color: 0xf4efe8, roughness: 0.55 });
+  const stone = new THREE.MeshStandardMaterial({ color: 0xcfc4b6, roughness: 0.9 });
+  // Railing posts + a top rail segment between each post and the next one along the road.
+  const postMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.28, 1.2, 0.28), white, posts.length);
+  const railMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, 0.16, 1), white, posts.length);
+  posts.forEach((pp, k) => {
+    postMesh.setMatrixAt(k, m.compose(v.set(pp.x, pp.y + 0.6, pp.z), q.identity(), sc.set(1, 1, 1)));
+    const nx = posts[k + 2]; // same side, next sample
+    if (nx && nx.i - pp.i <= step) {
+      const dx = nx.x - pp.x, dy = nx.y - pp.y, dz = nx.z - pp.z, len = Math.hypot(dx, dy, dz);
+      q.setFromUnitVectors(new THREE.Vector3(0, 0, 1), v.set(dx, dy, dz).normalize());
+      railMesh.setMatrixAt(k, m.compose(v.set(pp.x + dx / 2, pp.y + 1.15, pp.z + dz / 2), q, sc.set(1, 1, len)));
+    } else railMesh.setMatrixAt(k, m.makeScale(0, 0, 0));
+  });
+  for (const im of [postMesh, railMesh]) { im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); im.userData.road = true; group.add(im); }
+  if (pillars.length) {
+    const pm = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.9, 1.15, 1, 10), stone, pillars.length);
+    pillars.forEach((pl, k) => { const h = Math.max(1, pl.top - pl.bottom); pm.setMatrixAt(k, m.compose(v.set(pl.x, pl.bottom + h / 2, pl.z), q.identity(), sc.set(1, h, 1))); });
+    pm.castShadow = true; pm.receiveShadow = true; pm.computeBoundingSphere(); pm.userData.road = true; group.add(pm);
+  }
+  // Deck edge: a thick slab under the road on bridge stretches.
+  const slab = new THREE.InstancedMesh(new THREE.BoxGeometry(ROAD_WIDTH + 3, 1.0, 1), stone, deck.length);
+  deck.forEach((i, k) => {
+    const p = track.pts[i], t = track.tangents[i], len = (track.length / N) * step + 0.4;
+    slab.setMatrixAt(k, m.compose(v.set(p.x, p.y - 0.52, p.z), q.setFromAxisAngle(up, Math.atan2(t.x, t.z)), sc.set(1, 1, len)));
+  });
+  slab.castShadow = true; slab.receiveShadow = true; slab.computeBoundingSphere(); slab.userData.road = true; group.add(slab);
 }

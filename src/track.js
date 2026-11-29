@@ -1,7 +1,7 @@
 import * as THREE from 'three';
+import { landHeight } from './elevation.js';
 
 export const ROAD_WIDTH = 13;
-const SAMPLES = 600;
 
 export const BOOST_LENGTH = 7;
 
@@ -13,12 +13,25 @@ export function createTrack(scene, def) {
   const curve = new THREE.CatmullRomCurve3(
     def.points.map(([x, z]) => new THREE.Vector3(x, 0, z)), true, 'centripetal',
   );
+  const length = curve.getLength();
+  const SAMPLES = Math.max(600, Math.min(2800, Math.round(length / 1.5))); // ~1.5 m between samples
   const pts = curve.getSpacedPoints(SAMPLES);
   pts.pop(); // closed curve repeats the first point
   const N = pts.length;
-  const tangents = pts.map((p, i) => pts[(i + 1) % N].clone().sub(pts[(i - 1 + N) % N]).normalize());
-  const normals = tangents.map((t) => new THREE.Vector3(t.z, 0, -t.x)); // points to the right of travel
-  const length = curve.getLength();
+  // Road elevation: follow the land, smoothed into gentle climbs and dips (flat tracks stay at 0).
+  if (def.env.elev) {
+    let ys = pts.map((p) => landHeight(p.x, p.z, def.env) + (def.env.elev.lift || 0));
+    for (let pass = 0; pass < 4; pass++) {
+      const W = 40, out = new Array(N);
+      for (let i = 0; i < N; i++) { let sum = 0; for (let k = -W; k <= W; k++) sum += ys[(i + k + N) % N]; out[i] = sum / (2 * W + 1); }
+      ys = out;
+    }
+    pts.forEach((p, i) => { p.y = ys[i]; });
+  }
+  const tangents = pts.map((p, i) => pts[(i + 1) % N].clone().sub(pts[(i - 1 + N) % N]).setY(0).normalize());
+  const normals = tangents.map((t) => new THREE.Vector3(t.z, 0, -t.x)); // horizontal, across the road
+  // Slope along the road (rise over run), for kart pitch and a little gravity on hills.
+  const slopes = pts.map((p, i) => { const a = pts[(i - 2 + N) % N], b = pts[(i + 2) % N]; return (b.y - a.y) / (Math.hypot(b.x - a.x, b.z - a.z) || 1); });
 
   // --- road surface ---
   const road = ribbon(pts, normals, -ROAD_WIDTH / 2, ROAD_WIDTH / 2, 0.03, length / 12);
@@ -43,13 +56,13 @@ export function createTrack(scene, def) {
       const turn = a.x * b.z - a.z * b.x;
       if (Math.abs(turn) < 0.12) continue;
       const side = Math.sign(turn), d = ROAD_WIDTH / 2 + 3.2;
-      spots.push({ x: pts[i].x + normals[i].x * side * d, z: pts[i].z + normals[i].z * side * d, h: Math.atan2(tangents[i].x, tangents[i].z) });
+      spots.push({ x: pts[i].x + normals[i].x * side * d, y: pts[i].y, z: pts[i].z + normals[i].z * side * d, h: Math.atan2(tangents[i].x, tangents[i].z) });
     }
     const geo = new THREE.BoxGeometry(0.35, 0.95, 3.1);
     const mat = new THREE.MeshStandardMaterial({ map: barrierTexture(), roughness: 0.5 });
     const inst = new THREE.InstancedMesh(geo, mat, Math.max(1, spots.length));
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
-    spots.forEach((p, i) => { inst.setMatrixAt(i, m.compose(v.set(p.x, 0.47, p.z), q.setFromAxisAngle(up, p.h), one)); barriers.push({ x: p.x, z: p.z, r: 1.0 }); });
+    spots.forEach((p, i) => { inst.setMatrixAt(i, m.compose(v.set(p.x, p.y + 0.47, p.z), q.setFromAxisAngle(up, p.h), one)); barriers.push({ x: p.x, z: p.z, r: 1.0 }); });
     inst.count = spots.length; inst.castShadow = true; inst.receiveShadow = true; inst.computeBoundingSphere(); inst.userData.road = true;
     scene.add(inst);
   }
@@ -60,7 +73,7 @@ export function createTrack(scene, def) {
   const startGroup = new THREE.Group();
   startGroup.add(start);
   startGroup.rotation.y = Math.atan2(-normals[0].z, normals[0].x); // plane width runs across the road
-  startGroup.position.copy(pts[0]).setY(0.06);
+  startGroup.position.copy(pts[0]); startGroup.position.y += 0.06;
   scene.add(startGroup);
 
   // --- boost pads (glowing chevrons across the road) ---
@@ -71,7 +84,7 @@ export function createTrack(scene, def) {
     pad.rotation.x = -Math.PI / 2;
     const g = new THREE.Group(); g.add(pad);
     const mid = (i0 + Math.floor(span / 2)) % N;
-    g.position.copy(pts[mid]).setY(0.07);
+    g.position.copy(pts[mid]); g.position.y += 0.07;
     g.rotation.y = Math.atan2(-tangents[mid].x, -tangents[mid].z);
     scene.add(g);
     return { from: i0, to: (i0 + span) % N, centre: pts[mid], mat: pad.material };
@@ -103,14 +116,48 @@ export function createTrack(scene, def) {
     return { pos, heading };
   }
 
-  return { curve, pts, normals, tangents, N, length, nearest, startSlot, onBoost, animate, boosts: boostRanges, barriers, heightAt: null };
+  /** Road surface height at a sample (interpolated toward the next one by position). */
+  function roadY(index, pos) {
+    const a = pts[index], b = pts[(index + 1) % N];
+    if (!pos) return a.y;
+    const dx = b.x - a.x, dz = b.z - a.z, t = Math.max(0, Math.min(1, ((pos.x - a.x) * dx + (pos.z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+    return a.y + (b.y - a.y) * t;
+  }
+
+  // --- tunnels of lights (romantic arches of fairy lights over the road) ---
+  if (def.tunnels) buildLightTunnels(scene, def.tunnels, pts, normals, tangents, N, length);
+
+  return { curve, pts, normals, tangents, slopes, N, length, nearest, startSlot, onBoost, animate, boosts: boostRanges, barriers, roadY, heightAt: null };
+}
+
+function buildLightTunnels(scene, tunnels, pts, normals, tangents, N, length) {
+  const step = Math.max(1, Math.round(5 / (length / N))); // an arch every ~5 m
+  const list = [];
+  for (const [from, to] of tunnels) for (let i = Math.floor(from * N); i < Math.floor(to * N); i += step) list.push(i % N);
+  const arch = new THREE.TorusGeometry(ROAD_WIDTH / 2 + 1.6, 0.22, 8, 28, Math.PI);
+  const mat = new THREE.MeshStandardMaterial({ color: 0xfff0f6, roughness: 0.4, emissive: 0xffc6dc, emissiveIntensity: 0.6 });
+  const inst = new THREE.InstancedMesh(arch, mat, list.length);
+  const bulbs = [], m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
+  list.forEach((i, k) => {
+    const p = pts[i], h = Math.atan2(-tangents[i].x, -tangents[i].z);
+    inst.setMatrixAt(k, m.compose(v.set(p.x, p.y, p.z), q.setFromEuler(e.set(0, h, 0)), one));
+    for (let b = 0; b <= 10; b++) {
+      const a = (b / 10) * Math.PI, r = ROAD_WIDTH / 2 + 1.6, lx = Math.cos(a) * r, ly = Math.sin(a) * r;
+      bulbs.push(p.x + normals[i].x * lx, p.y + ly, p.z + normals[i].z * lx);
+    }
+  });
+  inst.castShadow = false; inst.computeBoundingSphere(); inst.userData.road = true; scene.add(inst);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(bulbs, 3));
+  const bm = new THREE.PointsMaterial({ color: 0xffd9a0, size: 0.55, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  bm.color.multiplyScalar(3);
+  const pts3 = new THREE.Points(g, bm); pts3.userData.road = true; scene.add(pts3);
 }
 
 function ribbon(pts, normals, left, right, y, uLength) {
   const N = pts.length, pos = [], uv = [], idx = [];
   for (let i = 0; i <= N; i++) {
     const p = pts[i % N], n = normals[i % N], v = (i / N) * uLength;
-    pos.push(p.x + n.x * left, y, p.z + n.z * left, p.x + n.x * right, y, p.z + n.z * right);
+    pos.push(p.x + n.x * left, p.y + y, p.z + n.z * left, p.x + n.x * right, p.y + y, p.z + n.z * right);
     uv.push(0, v, 1, v);
     if (i < N) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
   }
@@ -165,7 +212,7 @@ function kerb(pts, normals, side, uLength) {
   const pos = [], uv = [], idx = [], C = prof.length;
   for (let i = 0; i <= N; i++) {
     const p = pts[i % N], n = normals[i % N], v = (i / N) * uLength;
-    prof.forEach(([d, y], j) => { pos.push(p.x + n.x * side * d, y, p.z + n.z * side * d); uv.push(j / (C - 1), v); });
+    prof.forEach(([d, y], j) => { pos.push(p.x + n.x * side * d, p.y + y, p.z + n.z * side * d); uv.push(j / (C - 1), v); });
     if (i < N) for (let j = 0; j < C - 1; j++) { const a = i * C + j, b = a + C; idx.push(a, b, a + 1, a + 1, b, b + 1); }
   }
   const g = new THREE.BufferGeometry();

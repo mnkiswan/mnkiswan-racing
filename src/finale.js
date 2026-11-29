@@ -11,7 +11,7 @@ export async function createFinale(scene, world, cars, ambience) {
   const track = world.track, group = new THREE.Group(); scene.add(group);
   // On the road just past the start line (flat, no tall grass in front of the camera).
   const i = Math.floor(track.N * 0.03), p = track.pts[i], n = track.normals[i], t = track.tangents[i];
-  const spot = new THREE.Vector3(p.x + n.x * 2.5, 0.03, p.z + n.z * 2.5);
+  const spot = new THREE.Vector3(p.x + n.x * 2.5, p.y + 0.03, p.z + n.z * 2.5);
   const face = Math.atan2(-n.x, -n.z); // facing across the road, the camera on the far side
 
   const bench = await placeModel('models/decor/sunset_bench-3.glb', { size: 4.2 });

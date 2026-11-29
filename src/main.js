@@ -8,7 +8,7 @@ import { createTrack } from './track.js';
 import { createScenery } from './scenery.js';
 import { TRACKS, TRACK_IDS } from './tracks.js';
 import { CARS, createCar, animateCar } from './car.js';
-import { createControls } from './controls.js';
+import { createControls, goFullscreen, isTouch } from './controls.js';
 import { createDriving, spinWheels } from './driving.js';
 import { createLapCounter, fmtTime } from './race.js';
 import { createNet, makeCode } from './net.js';
@@ -77,6 +77,17 @@ function applyQuality() {
 applyQuality();
 
 const input = createControls();
+const touchUI = isTouch();
+function applyTouchClasses() {
+  document.body.classList.toggle('touch-ui', touchUI);
+  document.body.classList.toggle('autogas', touchUI && settings.autoGas);
+  document.body.classList.toggle('tilt', touchUI && settings.steer === 'tilt');
+}
+applyTouchClasses();
+if (touchUI && settings.steer === 'tilt') addEventListener('pointerdown', () => input.setTilt(true), { once: true }); // iOS asks on a tap
+// Phones: go full screen + landscape on the first menu tap (browsers only allow it during a tap).
+if (touchUI) document.addEventListener('click', (e) => { if (e.target.closest('#menu button, .card, .mode-card, .track-card, #btn-join-go')) goFullscreen(); });
+$('#rotate-hint').addEventListener('click', (e) => e.currentTarget.classList.add('dismissed'));
 const particles = createParticles(scene);
 const skids = createSkids(scene);
 const collect = createCollectibles(scene);
@@ -99,6 +110,7 @@ async function loadWorld(id) {
     scene.add(group);
     world = { id, def, group, track, scenery };
     envFx.apply(def.env); headlight.intensity = def.env.night ? 80 : 0;
+    camera.far = Math.max(900, def.env.fogFar + 150); camera.updateProjectionMatrix(); // nothing past the fog is drawn
     ambience.setup(def.env);
     minimapPath = null;
     return world;
@@ -184,7 +196,8 @@ function showTracks() {
   for (const id of TRACK_IDS) {
     const def = TRACKS[id], best = getBest(id);
     const b = document.createElement('button'); b.className = 'track-card'; b.dataset.sfx = '';
-    b.innerHTML = `<canvas width="560" height="260"></canvas><div class="info"><h3>${def.name}</h3><p>${def.blurb}</p>${best ? `<div class="best">Best lap ${fmtTime(best.lap)}</div>` : ''}</div>`;
+    const km = (trackLength(def) / 1000).toFixed(1);
+    b.innerHTML = `<canvas width="560" height="260"></canvas><div class="info"><h3>${def.long ? '🛣️ ' : ''}${def.name}</h3><p>${def.blurb}</p><div class="best">${km} km lap${best ? ` · best ${fmtTime(best.lap)}` : ''}</div></div>`;
     drawTrackPreview(b.querySelector('canvas'), def);
     b.addEventListener('click', () => chooseTrack(id));
     wrap.appendChild(b);
@@ -195,6 +208,11 @@ function showTracks() {
 document.querySelectorAll('#laps-seg button').forEach((b) => b.addEventListener('click', () => {
   state.laps = Number(b.dataset.laps); settings.laps = state.laps; saveSettings(settings); syncSeg('#laps-seg', 'laps', b.dataset.laps);
 }));
+const lengthCache = new Map();
+function trackLength(def) {
+  if (!lengthCache.has(def)) lengthCache.set(def, new THREE.CatmullRomCurve3(def.points.map(([x, z]) => new THREE.Vector3(x, 0, z)), true, 'centripetal').getLength());
+  return lengthCache.get(def);
+}
 function syncSeg(sel, attr, value) { document.querySelectorAll(`${sel} button`).forEach((b) => b.classList.toggle('on', b.dataset[attr] === value)); }
 
 function drawTrackPreview(canvas, def) {
@@ -229,6 +247,7 @@ function openSettings(from) {
   $('#set-music').value = settings.music; $('#set-sfx').value = settings.sfx; $('#set-fps').checked = settings.showFps;
   $('#set-since').value = settings.since || ''; $('#set-note').value = settings.note || '';
   syncSeg('#set-quality', 'v', settings.quality); syncSeg('#set-camera', 'v', settings.camera);
+  $('#set-autogas').checked = settings.autoGas; syncSeg('#set-steer', 'v', settings.steer);
   show('#settings');
 }
 $('#btn-settings').addEventListener('click', () => openSettings('#menu'));
@@ -236,7 +255,15 @@ $('#btn-pause-settings').addEventListener('click', () => openSettings('#pause'))
 $('#btn-settings-done').addEventListener('click', () => { saveSettings(settings); updateCoupleLine(); show(settingsReturn); });
 $('#set-music').addEventListener('input', (e) => { settings.music = Number(e.target.value); setVolumes(settings); });
 $('#set-sfx').addEventListener('input', (e) => { settings.sfx = Number(e.target.value); setVolumes(settings); sfx('pop'); });
-$('#set-fps').addEventListener('change', (e) => { settings.showFps = e.target.checked; $('#fps').classList.toggle('hidden', !settings.showFps); });
+$('#set-fps').addEventListener('change', (e) => { settings.showFps = e.target.checked; $('#fps').classList.toggle('hidden', !settings.showFps);
+$('#set-autogas').addEventListener('change', (e) => { settings.autoGas = e.target.checked; saveSettings(settings); applyTouchClasses(); });
+document.querySelectorAll('#set-steer button').forEach((b) => b.addEventListener('click', async () => {
+  const want = b.dataset.v;
+  if (want === 'tilt' && !(await input.setTilt(true))) { toast('Tilt steering needs motion access. Using buttons.'); return; }
+  if (want === 'buttons') input.setTilt(false);
+  settings.steer = want; saveSettings(settings); syncSeg('#set-steer', 'v', want); applyTouchClasses();
+}));
+$('#btn-fullscreen').addEventListener('click', goFullscreen); });
 $('#set-since').addEventListener('change', (e) => { settings.since = e.target.value; saveSettings(settings); updateCoupleLine(); });
 $('#set-note').addEventListener('input', (e) => { settings.note = e.target.value.slice(0, 48); saveSettings(settings); });
 document.querySelectorAll('#set-quality button').forEach((b) => b.addEventListener('click', () => { settings.quality = b.dataset.v; syncSeg('#set-quality', 'v', b.dataset.v); applyQuality(); }));
@@ -600,7 +627,11 @@ function updateRemote(r, rc, now, dt) {
   }
   const k = 1 - Math.exp(-25 * dt);
   rc.position.x += (x - rc.position.x) * k; rc.position.z += (z - rc.position.z) * k;
-  if (world.track.heightAt) rc.position.y += ((world.track.heightAt(rc.position.x, rc.position.z) + 0.02) - rc.position.y) * k;
+  {
+    const T = world.track, n = T.nearest(rc.position, r.idx ?? -1); r.idx = n.index;
+    const gy = n.dist < 8.1 ? T.roadY(n.index, rc.position) : (T.heightAt ? T.heightAt(rc.position.x, rc.position.z) : 0);
+    rc.position.y += ((gy + 0.02) - rc.position.y) * k;
+  }
   let dh = h - rc.rotation.y; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); rc.rotation.y += dh * k;
   r.v = v; r.st = st;
   r.state = { drifting: !!src.d, boosting: !!src.b, onRoad: true, driftCharge: 0 };
@@ -712,6 +743,7 @@ function raceFrame(now, dt) {
   if (cd.textContent !== cdText) { cd.textContent = cdText; cd.classList.remove('pop'); void cd.offsetWidth; if (cdText) cd.classList.add('pop'); }
 
   // --- our car ---
+  if (touchUI && settings.autoGas) input.up = state.mode === 'racing' && !input.down; // phones: gas is automatic
   if (input.respawn) { input.respawn = false; if (state.mode === 'racing') me.driving.respawn(); }
   if (input.item) { input.item = false; useItem(); }
   if (itemFx.onPetals(myCar.position)) me.driving.slip(1.1);
@@ -823,7 +855,7 @@ function raceFrame(now, dt) {
     $('#hud-time').textContent = fmtTime(elapsed);
     $('#hud-lap').textContent = `${Math.min(me.laps.lap + 1, state.laps)}/${state.laps}`;
     const kmh = Math.abs(me.driving.speed) * 3.6;
-    $('#hud-speed').textContent = Math.round(kmh);
+    $('#hud-speed').textContent = Math.round(kmh); $('#hud-speed-mini').textContent = Math.round(kmh);
     $('#needle').style.transform = `rotate(${-120 + Math.min(kmh / 170, 1) * 240}deg)`;
     $('#gauge-arc').style.strokeDashoffset = String(251 - Math.min(kmh / 170, 1) * 188);
     if (!together) $('#hud-pos').textContent = amAhead() ? '1st' : '2nd';

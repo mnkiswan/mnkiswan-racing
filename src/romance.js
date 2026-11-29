@@ -32,11 +32,12 @@ export function createCollectibles(scene) {
   function build(track, mode) {
     clear();
     // Rows of hearts on the racing line every ~8% of the lap (skipping the start).
-    for (let f = 0.06; f < 0.98; f += 0.08) {
+    const rowStep = Math.min(0.08, 75 / track.length); // a row of hearts every ~75 m at most
+    for (let f = 0.06; f < 0.98; f += rowStep) {
       const lane = [-3.2, 0, 3.2][Math.floor(f * 37) % 3];
       for (let k = 0; k < 4; k++) {
         const i = (Math.floor(f * track.N) + k * 4) % track.N, p = track.pts[i], n = track.normals[i];
-        hearts.push({ x: p.x + n.x * lane, z: p.z + n.z * lane, y: 1.2, taken: 0, phase: Math.random() * 6 });
+        hearts.push({ x: p.x + n.x * lane, z: p.z + n.z * lane, y: p.y + 1.2, taken: 0, phase: Math.random() * 6 });
       }
     }
     heartMesh = new THREE.InstancedMesh(heartGeometry(0.42), heartMat(), hearts.length);
@@ -49,10 +50,11 @@ export function createCollectibles(scene) {
       const ribbonMat = new THREE.MeshStandardMaterial({ color: 0xffd34d, metalness: 0.6, roughness: 0.3, emissive: 0xffb300, emissiveIntensity: 0.3 });
       const rib1 = new THREE.BoxGeometry(1.36, 1.36, 0.22), rib2 = new THREE.BoxGeometry(0.22, 1.36, 1.36);
       const hg = heartGeometry(0.28), hm = heartMat();
-      for (const f of [0.24, 0.56, 0.82]) {
+      const boxRows = track.length > 1800 ? [0.1, 0.24, 0.38, 0.52, 0.66, 0.8, 0.92] : [0.24, 0.56, 0.82];
+      for (const f of boxRows) {
         const i = Math.floor(f * track.N) % track.N, p = track.pts[i], n = track.normals[i];
         for (const lane of [-3.8, 0, 3.8]) {
-          const g = new THREE.Group(); g.position.set(p.x + n.x * lane, 1.3, p.z + n.z * lane);
+          const g = new THREE.Group(); g.position.set(p.x + n.x * lane, p.y + 1.3, p.z + n.z * lane); g.userData.baseY = p.y + 1.3;
           const b = new THREE.Mesh(body, bodyMat); b.castShadow = true; g.add(b);
           g.add(new THREE.Mesh(rib1, ribbonMat), new THREE.Mesh(rib2, ribbonMat));
           const top = new THREE.Mesh(hg, hm); top.position.y = 1.0; g.add(top);
@@ -78,7 +80,7 @@ export function createCollectibles(scene) {
     }
     for (const b of boxes) {
       if (b.taken > 0) { b.taken -= dt; b.g.visible = b.taken <= 0; }
-      b.g.rotation.y = t * 1.3; b.g.position.y = 1.3 + Math.sin(t * 2 + b.g.position.x) * 0.15;
+      b.g.rotation.y = t * 1.3; b.g.position.y = b.g.userData.baseY + Math.sin(t * 2 + b.g.position.x) * 0.15;
     }
   }
   /** Returns { hearts: [indices], box: index|-1 } collected by a car at `pos` this frame. */

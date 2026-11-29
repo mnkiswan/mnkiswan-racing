@@ -283,3 +283,96 @@ h2 { color: var(--rose-dark); }
   #countdown { font-size: 96px; }
   #banner { font-size: 24px; top: 26%; padding: 0 10px; }
 }
+
+/* ===================== Touch layout (phones & tablets) =====================
+   Applied with body.touch-ui (set from JS when the screen is touch). Overrides the earlier rules. */
+html, body { overscroll-behavior: none; touch-action: manipulation; }
+.screen { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+#rotate-hint { display: none; }
+.small-note { font-size: 12px; margin: 0; }
+.touch-only { display: none; }
+body.touch-ui .touch-only { display: flex; }
+
+body.touch-ui #hud { --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); --sb: env(safe-area-inset-bottom, 0px); }
+body.touch-ui .help { display: none; }
+body.touch-ui .touch { display: flex !important; position: absolute; left: 0; right: 0; bottom: 0; padding: 0 calc(12px + var(--sr)) calc(12px + var(--sb)) calc(12px + var(--sl));
+  justify-content: space-between; align-items: flex-end; pointer-events: none; }
+body.touch-ui .touch > div { display: flex; gap: 12px; align-items: flex-end; pointer-events: auto; }
+body.touch-ui .touch button { touch-action: none; user-select: none; -webkit-user-select: none; border-radius: 50%; box-shadow: none;
+  background: #ffffff38; border: 2px solid #ffffff99; color: #fff; text-shadow: 0 1px 3px #0008; backdrop-filter: blur(4px); }
+body.touch-ui .touch button.down { background: #ff5c8acc; border-color: #fff; }
+body.touch-ui .touch .pad { width: 86px; height: 86px; font-size: 34px; }
+body.touch-ui .touch .drift-btn { width: 92px; height: 92px; font-size: 18px; font-weight: 700; background: #ff5c8a55; }
+body.touch-ui .touch .brake-btn { width: 62px; height: 62px; font-size: 13px; font-weight: 700; }
+body.touch-ui .touch .gas-btn { width: 72px; height: 72px; font-size: 28px; }
+body.touch-ui.autogas .touch .gas-btn { display: none; }
+body.touch-ui.tilt .touch .steer { display: none; }
+body.touch-ui .gauge { display: none; }
+body.touch-ui .hud-box.right .speed-mini { display: block; }
+.speed-mini { display: none; font-size: 26px; font-weight: 700; line-height: 1; }
+.speed-mini small { font-size: 11px; opacity: .7; margin-left: 2px; }
+
+/* Landscape phones */
+@media (orientation: landscape) {
+  body.touch-ui .hud-box { top: 8px; padding: 6px 10px; border-radius: 14px; }
+  body.touch-ui .hud-box.left { left: calc(8px + var(--sl)); max-width: 150px; }
+  body.touch-ui .hud-box.left .small-line { display: none; }
+  body.touch-ui .pos { font-size: 28px; }
+  body.touch-ui .hud-box b { font-size: 15px; }
+  body.touch-ui .hud-box.right { right: calc(8px + var(--sr)); width: auto; min-width: 92px; }
+  body.touch-ui .rival { font-size: 11px; margin-top: 2px; max-width: 120px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body.touch-ui .drift-meter { width: 90px; }
+  body.touch-ui #minimap { width: 84px !important; height: 84px !important; left: calc(8px + var(--sl)) !important; right: auto !important; top: 96px !important; bottom: auto !important; transform: none !important; }
+  body.touch-ui .pause-btn { top: 8px; left: 50%; transform: translateX(calc(-100% - 4px)); padding: 6px 12px; }
+  body.touch-ui .respawn-btn { display: block; top: 8px; left: calc(50% + 4px); transform: none; padding: 6px 11px; }
+  body.touch-ui #emotes { top: 8px; bottom: auto; left: auto; right: calc(132px + var(--sr)); transform: none; flex-direction: row; gap: 4px; }
+  body.touch-ui #emotes button { width: 34px; height: 34px; font-size: 17px; }
+  body.touch-ui #love-meter { top: 50px; left: 50%; transform: translateX(-50%); margin: 0; width: 34vw; height: 24px; }
+  body.touch-ui #love-text { line-height: 20px; font-size: 13px; }
+  body.touch-ui #love-bonus { display: none; }
+  body.touch-ui #item-slot { top: auto; left: auto; bottom: calc(118px + var(--sb)); right: calc(22px + var(--sr)); width: 66px; height: 66px; }
+  body.touch-ui #item-icon { font-size: 36px; }
+  body.touch-ui #countdown { font-size: 88px; top: 22%; }
+  body.touch-ui #banner { font-size: 24px; top: 20%; }
+  body.touch-ui #wrongway { font-size: 30px; top: 30%; }
+}
+@media (orientation: landscape) and (max-height: 380px) {
+  body.touch-ui .touch .pad { width: 76px; height: 76px; }
+  body.touch-ui .touch .drift-btn { width: 82px; height: 82px; }
+}
+
+/* Portrait phones: playable, with a hint to turn sideways */
+@media (orientation: portrait) {
+  body.touch-ui .touch .pad { width: 70px; height: 70px; font-size: 28px; }
+  body.touch-ui .touch .drift-btn { width: 76px; height: 76px; font-size: 15px; }
+  body.touch-ui .touch .brake-btn { width: 52px; height: 52px; font-size: 11px; }
+  body.touch-ui .touch .gas-btn { width: 60px; height: 60px; }
+  body.touch-ui .touch > div { gap: 8px; }
+  body.touch-ui #item-slot { bottom: calc(100px + var(--sb)); right: 12px; }
+  body.touch-ui #rotate-hint:not(.dismissed) { display: block; position: absolute; left: 50%; top: 232px; transform: translateX(-50%); pointer-events: auto;
+    background: #2a1d26d0; color: #fff; font-size: 13px; padding: 8px 12px; border-radius: 12px; box-shadow: none; width: max-content; max-width: 90vw; }
+  body.touch-ui #rotate-hint small { opacity: .7; }
+}
+
+/* Menus on short (landscape phone) screens: smaller cards, everything reachable */
+@media (max-height: 500px) {
+  .screen { justify-content: flex-start; gap: 10px; padding: 10px calc(14px + env(safe-area-inset-right, 0px)) 14px calc(14px + env(safe-area-inset-left, 0px)); }
+  #menu { justify-content: space-between; }
+  .logo { font-size: 44px; } .couple-line { font-size: 15px; margin-top: 4px; }
+  h2 { font-size: 22px; }
+  .card { width: auto; height: 62vh; aspect-ratio: 3 / 4; border-width: 4px; }
+  .card span { font-size: 20px; padding: 6px; }
+  .mode-card { width: min(300px, 44vw); padding: 14px; }
+  .mode-card p { font-size: 13px; } .mode-icon { font-size: 30px; } .mode-card h3 { font-size: 20px; }
+  .track-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; max-width: 100%; width: 100%; }
+  .track-card { width: auto; border-width: 3px; }
+  .track-card canvas { height: 70px; }
+  .track-card .info { padding: 6px 8px 8px; }
+  .track-card h3 { font-size: 14px; } .track-card p { display: none; } .track-card .best { font-size: 11px; }
+  .laps-panel { padding: 6px 12px; }
+  .panel { padding: 14px; gap: 8px; }
+  .menu-panel button.big { font-size: 16px; padding: 10px 16px; }
+  .settings-panel { max-height: 94vh; }
+  .finale-panel { padding: 10px 14px; } .finale-panel h2 { font-size: 20px; } #result-lines { font-size: 13px; }
+}
+@media (max-height: 500px) and (max-width: 640px) { .track-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

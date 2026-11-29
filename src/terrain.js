@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ROAD_WIDTH } from './track.js';
+import { landHeight, polylineDist } from './elevation.js';
 
 // ---------- noise ----------
 function hash(x, y) { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); }
@@ -14,11 +15,21 @@ const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a
 
 const FLAT = ROAD_WIDTH / 2 + 9; // flat verge either side of the road
 
-/** Ground height at (x, z), given the distance `d` to the nearest point of the road's centre line. */
-export function terrainHeight(x, z, d, env) {
-  let h = smooth(FLAT, FLAT + 45, d) * (fbm(x * 0.011 + 3, z * 0.011) * 15 + 2.5);
-  const r = Math.hypot(x, z);
-  h += smooth(300, 520, r) * (30 + fbm(x * 0.0045 + 9, z * 0.0045) * 110);
+/**
+ * Ground height at (x, z), given the distance `d` to the road's centre line and the road height `ry`
+ * there: level with the road on the verge, rolling into the land (and local hills) further away.
+ */
+export function terrainHeight(x, z, d, env, ry = 0) {
+  const s = smooth(FLAT, FLAT + 45, d);
+  let h = ry + (landHeight(x, z, env) - ry) * s + s * (fbm(x * 0.011 + 3, z * 0.011) * 15 + 2.5);
+  if (d < ROAD_WIDTH / 2 + 2) h -= 0.3 * smooth(ROAD_WIDTH / 2 + 2, ROAD_WIDTH / 2, d); // keep the ground just under the tarmac
+  const r = Math.hypot(x, z), r0 = (env.__R || 180) + 120;
+  h += smooth(r0, r0 + 220, r) * (30 + fbm(x * 0.0045 + 9, z * 0.0045) * 110);
+  if (env.river) {
+    // A river gorge: carves down to the water whatever the land does (the road crosses on a bridge).
+    const R = env.river, cut = smooth(R.width * 1.8, R.width * 0.55, polylineDist(x, z, R.points));
+    h += (R.level - 3 - h) * cut;
+  }
   if (env.water) { const w = smooth(env.sand.z + 4, env.sand.z - 26, z); h = h * (1 - w) - w * 4; }
   if (env.__lake) {
     // Heart Lake: a basin inside the lake outline, with a small island in the middle.
@@ -64,27 +75,30 @@ function distanceField(track) {
   const cell = 25, map = new Map();
   for (const p of track.pts) { const k = `${Math.floor(p.x / cell)},${Math.floor(p.z / cell)}`; if (!map.has(k)) map.set(k, []); map.get(k).push(p); }
   return (x, z) => {
-    const cx = Math.floor(x / cell), cz = Math.floor(z / cell); let best = Infinity;
+    const cx = Math.floor(x / cell), cz = Math.floor(z / cell); let best = Infinity, by = null;
     for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) {
       const list = map.get(`${cx + i},${cz + j}`); if (!list) continue;
-      for (const p of list) { const d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < best) best = d; }
+      for (const p of list) { const d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < best) { best = d; by = p.y; } }
     }
-    return Math.min(Math.sqrt(best), 90);
+    return { d: Math.min(Math.sqrt(best), 90), ry: by ?? 0 };
   };
 }
 
 /** Builds the ground mesh (+ grass) into `group`. Returns heightAt(x, z, distToRoad). */
 export function createTerrain(group, track, def, quality) {
-  const env = def.env, dist = distanceField(track);
+  const env = def.env, field = distanceField(track);
+  const dist = (x, z) => field(x, z).d;
   const lake = setupLake(track, env);
-  const SIZE = 1400, SEG = quality === 'low' ? 140 : 220;
+  env.__R = Math.max(...track.pts.map((p) => Math.hypot(p.x, p.z)));
+  const SIZE = Math.max(1400, Math.round(2 * (env.__R + 650)));
+  const SEG = quality === 'low' ? Math.min(200, Math.round(SIZE / 10)) : Math.min(340, Math.round(SIZE / 6));
   const geo = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG); geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position, colors = new Float32Array(pos.count * 3);
   const grass = new THREE.Color(env.ground), dark = grass.clone().multiplyScalar(0.62), light = grass.clone().multiplyScalar(1.05).lerp(new THREE.Color(0xd9d77a), 0.12);
   const dirt = new THREE.Color(env.dirt || 0x9c7a50), rock = new THREE.Color(env.rock || 0x8c8a86), snow = new THREE.Color(0xf4f6fa);
   const sand = new THREE.Color(env.sand?.color || 0xe8d6a6), c = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), z = pos.getZ(i), d = dist(x, z), h = terrainHeight(x, z, d, env);
+    const x = pos.getX(i), z = pos.getZ(i), f = field(x, z), d = f.d, h = terrainHeight(x, z, d, env, f.ry);
     pos.setY(i, h);
     const n = fbm(x * 0.05, z * 0.05, 3), n2 = fbm(x * 0.3 + 5, z * 0.3, 2);
     c.copy(dark).lerp(light, n);                                    // patchy grass
@@ -100,11 +114,13 @@ export function createTerrain(group, track, def, quality) {
   mat.map.repeat.set(SIZE / 6, SIZE / 6);
   const ground = new THREE.Mesh(geo, mat); ground.receiveShadow = true; ground.userData.road = true; group.add(ground);
 
-  const heightAt = (x, z, d) => terrainHeight(x, z, d ?? dist(x, z), env);
+  const heightAt = (x, z) => { const f = field(x, z); return terrainHeight(x, z, f.d, env, f.ry); };
   const update = [];
   if (env.water) update.push(addWater(group, env));
   if (lake) update.push(addLake(group, env, lake));
-  if (quality !== 'low') update.push(addGrass(group, track, env, heightAt, dist, quality === 'high' ? 9000 : 4000));
+  if (env.river) update.push(addRiver(group, env));
+  const grassScale = Math.min(1.5, Math.max(1, track.length / 950));
+  if (quality !== 'low') update.push(addGrass(group, track, env, heightAt, dist, Math.round((quality === 'high' ? 9000 : 4000) * grassScale)));
   return { heightAt, update: (t) => { for (const f of update) f(t); } };
 }
 
@@ -148,6 +164,24 @@ function addLake(group, env, lake) {
   return (t) => { nm.offset.set(t * 0.008, t * 0.013); };
 }
 
+function addRiver(group, env) {
+  const R = env.river;
+  const curve = new THREE.CatmullRomCurve3(R.points.map(([x, z]) => new THREE.Vector3(x, 0, z)), false);
+  const pts = curve.getSpacedPoints(Math.round(curve.getLength() / 4)), pos = [], idx = [];
+  pts.forEach((p, i) => {
+    const t = curve.getTangentAt(Math.min(1, i / (pts.length - 1))), nx = t.z, nz = -t.x, w = R.width * 1.25;
+    pos.push(p.x + nx * w, R.level, p.z + nz * w, p.x - nx * w, R.level, p.z - nz * w);
+    if (i < pts.length - 1) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  const nm = noiseNormalMap(); nm.repeat.set(0.04, 0.04);
+  const mat = new THREE.MeshPhysicalMaterial({ color: R.color || 0x2f86b8, roughness: 0.06, normalMap: nm, normalScale: new THREE.Vector2(0.35, 0.35), transparent: true, opacity: 0.9, clearcoat: 0.6, side: THREE.DoubleSide, envMapIntensity: 1.3 });
+  const water = new THREE.Mesh(g, mat); water.userData.road = true; group.add(water);
+  // World-space UVs so the ripples don't stretch.
+  const uv = []; for (let i = 0; i < pos.length; i += 3) uv.push(pos[i], pos[i + 2]); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  return (t) => { nm.offset.set(t * 0.02, -t * 0.03); };
+}
+
 // ---------- grass & flowers (instanced, swaying in the wind) ----------
 const windTime = { value: 0 };
 function addGrass(group, track, env, heightAt, dist, count) {
@@ -172,8 +206,9 @@ function addGrass(group, track, env, heightAt, dist, count) {
     const x = p.x + n.x * side * off + (rand() - 0.5) * 3, z = p.z + n.z * side * off + (rand() - 0.5) * 3;
     if (env.water && z < env.sand.z + 8) continue;
     if (env.__lake && pointInPoly(x, z, env.__lake.poly)) continue;
+    if (env.river && polylineDist(x, z, env.river.points) < env.river.width * 1.6) continue;
     const d = dist(x, z); if (d < ROAD_WIDTH / 2 + 1.6) continue;
-    const key = `${Math.floor(x / 100)},${Math.floor(z / 100)}`;
+    const key = `${Math.floor(x / 160)},${Math.floor(z / 160)}`;
     if (!chunks.has(key)) chunks.set(key, []);
     chunks.get(key).push({ x, z, y: heightAt(x, z, d), s: 0.7 + rand() * 0.8, r: rand() * Math.PI, c: base.clone().multiplyScalar(0.75 + rand() * 0.35) });
   }

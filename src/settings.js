@@ -10,6 +10,8 @@ export const DEFAULTS = {
   since: '',          // our special date (YYYY-MM-DD)
   note: '',           // my love note, shown on banners in my sweetheart's race
   mode: 'race',       // race | together
+  autoGas: true,      // touch: accelerate automatically
+  steer: 'buttons',   // touch: buttons | tilt
 };
 
 export function loadSettings() {

@@ -16,6 +16,7 @@ export function createDriving(car, track, colliders) {
   let spinTime = 0, slipTime = 0, pullTime = 0, pullX = 0, pullZ = 0, slipstream = 0;
   const out = { onRoad: true, drifting: false, boosting: false, bump: 0, boostStarted: false, turbo: 0, wrongWay: false, slip: 0, accel: 0, braking: false };
 
+  car.rotation.order = 'YXZ'; // heading, then pitch on hills
   function forward() { return [-Math.sin(car.rotation.y), -Math.cos(car.rotation.y)]; }
 
   function update(dt, input, enabled) {
@@ -29,7 +30,7 @@ export function createDriving(car, track, colliders) {
     out.bump = 0; out.boostStarted = !!out.pendingBoost; out.pendingBoost = false; out.turbo = 0;
 
     const up = enabled && input.up, down = enabled && input.down, hand = enabled && input.brake;
-    const want = enabled ? (input.left ? 1 : 0) - (input.right ? 1 : 0) : 0;
+    const want = enabled ? (input.axis ?? ((input.left ? 1 : 0) - (input.right ? 1 : 0))) : 0;
     steer += (want - steer) * Math.min(1, dt * 9);
 
     // Boost pads.
@@ -89,17 +90,23 @@ export function createDriving(car, track, colliders) {
     }
 
     const slip = Math.hypot(lx, lz);
-    // Ride the terrain (the road itself is flat; grass verges roll into hills).
+    // Ride the road (which climbs and dips on long routes) or the terrain off it.
+    const ry = track.roadY ? track.roadY(index, car.position) : 0;
     if (track.heightAt) {
-      let gy = near.dist < 14.5 ? 0 : track.heightAt(car.position.x, car.position.z, near.dist);
-      if (gy < -0.2) {
-        // The shoreline (lake or sea): stop at the water's edge instead of driving underwater.
+      const onTarmac = near.dist < ROAD_WIDTH / 2 + 1.6;
+      let gy = onTarmac ? ry : track.heightAt(car.position.x, car.position.z);
+      // Never drive into water (shore, lake, river) or off a bridge / cliff edge: stop at the edge.
+      if (!onTarmac && (gy < -0.2 || gy < ry - 2.5)) {
         car.position.x -= vx * dt * 1.5; car.position.z -= vz * dt * 1.5;
         out.bump = Math.max(out.bump, Math.hypot(vx, vz)); vx *= -0.2; vz *= -0.2;
-        gy = Math.max(0, track.heightAt(car.position.x, car.position.z));
+        gy = Math.max(ry, track.heightAt(car.position.x, car.position.z));
       }
-      car.position.y += (gy + 0.02 - car.position.y) * Math.min(1, dt * 12);
+      car.position.y += (gy + 0.02 - car.position.y) * Math.min(1, dt * 14);
     }
+    // Hills: lean the kart with the slope and let gravity help or hold it back a little.
+    const slope = onRoad && track.slopes ? track.slopes[index] * (fx * track.tangents[index].x + fz * track.tangents[index].z) : 0;
+    car.rotation.x += (Math.atan(slope) - car.rotation.x) * Math.min(1, dt * 8);
+    if (slope) { vx -= fx * slope * 6 * dt; vz -= fz * slope * 6 * dt; }
     const newFwd = vx * nfx + vz * nfz;
     out.accel = (newFwd - prevFwd) / Math.max(dt, 1e-3); prevFwd = newFwd;
     out.braking = (down && fwd > 1) || hand;
@@ -122,13 +129,13 @@ export function createDriving(car, track, colliders) {
     get index() { return index; },
     get steer() { return steer; },
     place(pos, heading) {
-      car.position.copy(pos); car.position.y = 0.02; car.rotation.set(0, heading, 0);
+      car.position.copy(pos); car.position.y = pos.y + 0.02; car.rotation.set(0, heading, 0);
       vx = vz = steer = 0; index = -1; drifting = false; driftCharge = 0; boostTime = 0; stuckTime = 0; prevFwd = 0; spinTime = slipTime = pullTime = 0; slipstream = 0;
     },
     /** Put the car back on the road at its current spot along the lap, facing forward. */
     respawn() {
       const i = Math.max(0, index), p = track.pts[i], t = track.tangents[i];
-      this.place(p.clone().setY(car.position.y), Math.atan2(-t.x, -t.z));
+      this.place(p.clone(), Math.atan2(-t.x, -t.z));
       index = i;
     },
     /** Power-up effects. */

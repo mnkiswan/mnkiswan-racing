@@ -30,6 +30,11 @@ road in your sweetheart's race.
 | Sunset Beach | Sunset over the sea, boats, swing benches by the shore. |
 | Lantern Festival | Dusk, glowing arches, sky lanterns rising, fireworks. |
 | Heart Lake | A heart-shaped lap around a lake with a gazebo on the island. |
+| 🛣️ Coastal Love Highway | 3 km grand tour: hills, sunset sea cliffs, two river bridges, a tunnel of lights. |
+| 🛣️ Starry Mountain Pass | 3.4 km grand tour at dusk: climbs and descents, a river gorge bridge, light tunnels, fireworks. |
+
+The grand tours are long, flowing routes with real elevation: the road follows the land, bridges are built
+automatically where it crosses a river gorge, and a lap takes about two minutes. Races are 1, 2, 3 or 5 laps.
 
 ## How online play works
 
@@ -70,6 +75,12 @@ Without these variables the game still works, but only for players whose network
 
 **Drifting:** hold the handbrake while steering through a corner. The meter under your speed fills
 blue, then orange; let go for a mini-turbo (bigger when orange).
+
+## On phones
+
+Turn your phone sideways. The game goes full screen on the first tap (Android); on iPhone use
+Share → **Add to Home Screen** to play full screen like an app. Gas is automatic (turn it off in Settings →
+Phone controls), steer with the big ◀ ▶ pads or **tilt your phone** like a wheel, hold **Drift** through corners.
 
 ## Settings
 

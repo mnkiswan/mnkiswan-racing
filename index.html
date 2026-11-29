@@ -4,6 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#ff5c8a">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="MNKISWAN">
   <title>MNKISWAN Racing</title>
   <meta name="description" content="MNKISWAN Racing: a romantic kart race for two. Mnki and Swan race, flirt and drive together through cherry blossoms, sunsets and lantern festivals.">
 </head>
@@ -64,7 +70,7 @@
     <div class="track-cards" id="track-cards"></div>
     <div class="panel laps-panel">
       <span>Laps</span>
-      <div class="seg" id="laps-seg"><button data-laps="1">1</button><button data-laps="3">3</button><button data-laps="5">5</button></div>
+      <div class="seg" id="laps-seg"><button data-laps="1">1</button><button data-laps="2">2</button><button data-laps="3">3</button><button data-laps="5">5</button></div>
     </div>
     <button class="back" data-sfx>Back</button>
   </section>
@@ -100,6 +106,15 @@
         <label class="setting"><span>Our special date</span><input type="date" id="set-since"></label>
         <label class="setting col"><span>My love note <small>(shown on banners in my sweetheart's race)</small></span>
           <input type="text" id="set-note" maxlength="48" placeholder="You make my heart race 💗"></label>
+      </fieldset>
+      <fieldset class="story touch-only">
+        <legend>📱 Phone controls</legend>
+        <label class="setting"><span>Accelerate automatically</span><input type="checkbox" id="set-autogas"></label>
+        <div class="setting"><span>Steering</span>
+          <div class="seg" id="set-steer"><button data-v="buttons">Buttons</button><button data-v="tilt">Tilt phone</button></div>
+        </div>
+        <button id="btn-fullscreen">⛶ Full screen</button>
+        <p class="sub small-note">On iPhone: Share → <b>Add to Home Screen</b> to play full screen like an app.</p>
       </fieldset>
       <label class="setting"><span>Music</span><input type="range" id="set-music" min="0" max="1" step="0.05"></label>
       <label class="setting"><span>Sound effects</span><input type="range" id="set-sfx" min="0" max="1" step="0.05"></label>
@@ -175,6 +190,7 @@
         <div class="needle" id="needle"></div>
         <div class="speed"><b id="hud-speed">0</b><span>km/h</span></div>
       </div>
+      <div class="speed-mini"><span id="hud-speed-mini">0</span><small>km/h</small></div>
       <div class="rival" id="hud-rival"></div>
       <div class="drift-meter" id="drift-meter"><i></i></div>
     </div>
@@ -191,9 +207,10 @@
     <div id="banner"></div>
     <div id="wrongway" class="hidden">WRONG WAY</div>
     <div class="touch">
-      <div><button data-touch="left">◀</button><button data-touch="right">▶</button></div>
-      <div><button data-touch="brake" class="small">Drift</button><button data-touch="down">▼</button><button data-touch="up">▲</button></div>
+      <div class="steer"><button data-touch="left" class="pad" aria-label="Steer left">◀</button><button data-touch="right" class="pad" aria-label="Steer right">▶</button></div>
+      <div class="pedals"><button data-touch="down" class="brake-btn" aria-label="Brake">Brake</button><button data-touch="brake" class="drift-btn" aria-label="Drift">Drift</button><button data-touch="up" class="gas-btn" aria-label="Accelerate">▲</button></div>
     </div>
+    <button id="rotate-hint">📱↻ Turn your phone sideways for the best view <small>(tap to hide)</small></button>
   </div>
 
   <script type="module" src="/src/main.js"></script>
