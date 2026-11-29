@@ -1,8 +1,23 @@
-const ALLOWED=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','KeyR']);
-export function createControls(){
- const keys=Object.create(null);
- window.addEventListener('keydown',e=>{if(ALLOWED.has(e.code)){e.preventDefault();keys[e.code]=true;}});
- window.addEventListener('keyup',e=>{keys[e.code]=false;});
- window.addEventListener('blur',()=>{for(const k of Object.keys(keys))keys[k]=false;});
- return keys;
+// Each player drives their own car on their own device, so both WASD and arrows work.
+const MAP = {
+  KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down',
+  KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'brake',
+};
+
+export function createControls() {
+  const input = { up: false, down: false, left: false, right: false, brake: false };
+  const typing = (e) => e.target instanceof HTMLInputElement;
+  addEventListener('keydown', (e) => { if (MAP[e.code] && !typing(e)) { e.preventDefault(); input[MAP[e.code]] = true; } });
+  addEventListener('keyup', (e) => { if (MAP[e.code]) input[MAP[e.code]] = false; });
+  addEventListener('blur', () => { for (const k in input) input[k] = false; });
+
+  // Touch buttons for phones/tablets.
+  for (const btn of document.querySelectorAll('[data-touch]')) {
+    const k = btn.dataset.touch;
+    const on = (e) => { e.preventDefault(); input[k] = true; btn.classList.add('down'); };
+    const off = (e) => { e.preventDefault(); input[k] = false; btn.classList.remove('down'); };
+    btn.addEventListener('pointerdown', on); btn.addEventListener('pointerup', off);
+    btn.addEventListener('pointercancel', off); btn.addEventListener('pointerleave', off);
+  }
+  return input;
 }

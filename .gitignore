@@ -2,3 +2,5 @@ node_modules/
 dist/
 .vscode/
 *.log
+.claude/settings.local.json
+.vs/
