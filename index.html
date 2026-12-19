@@ -28,7 +28,7 @@
       <button class="big hidden" id="btn-reunite" data-sfx>💞 Race together again</button>
       <div class="row">
         <button class="big" id="btn-host" data-sfx>💌 Invite your sweetheart</button>
-        <button class="big alt" id="btn-join" data-sfx>💞 Join with a code</button>
+        <button class="big alt" id="btn-join" data-sfx>💞 Join a date</button>
       </div>
       <div class="row">
         <button class="big" id="btn-cpu" data-sfx>Race with CPU</button>
@@ -40,17 +40,18 @@
     </div>
   </section>
 
-  <dialog id="hearts"><h2>Hearts collected</h2><p>Every heart you pick up counts when you finish a race.</p><select aria-label="Ranking period"><option value="permanent">All time</option><option value="daily">Today</option><option value="weekly">This week</option><option value="monthly">This month</option></select><ol></ol><button>Back</button></dialog>
+  <dialog id="hearts"><h2>Heart league</h2><button id="players">Players</button> <button id="couples">Our duo</button><p></p><select aria-label="Ranking period"><option value="permanent">All time</option><option value="daily">Today</option><option value="weekly">This week</option><option value="monthly">This month</option></select><ol></ol><button id="close-ranks">Back</button></dialog>
   <dialog id="dates" aria-labelledby="date-title">
     <header><h2 id="date-title">Date book</h2><strong id="balance"></strong><button id="close-dates" aria-label="Close date book">✕</button></header>
     <main>
-      <section><h3>Today’s date</h3><div id="mission"></div>
+      <section><h3>Today’s date</h3><div id="rank"></div><progress id="bond" max="3"></progress><div id="bonus"></div><p id="tour"></p><div id="mission"></div>
         <h3>Seven days of gifts</h3><div id="daily"></div><button id="claim"></button>
         <small>Visit on consecutive days. Resets at midnight UTC.</small>
       </section>
       <section><h3>Matching kart sets</h3><small>Choose a trim and trail for both drivers. The host chooses for online races.</small><div id="looks"></div></section>
-      <section><h3>Our journey</h3><div id="rank"></div><p id="passport"></p><div id="badges"></div></section>
-      <section><h3>Extras</h3><div id="extras"></div><small>Only hearts picked up on the track count toward rankings.</small></section>
+      <section><h3>Our passport</h3><div id="routes"></div><p id="passport"></p><div id="badges"></div></section>
+      <section><h3>Gifts &amp; upgrades</h3><div id="extras"></div><small>Only hearts picked up on the track count toward rankings.</small></section>
+      <section id="story"><h3>A note from Mnki &amp; Swan</h3><p>We’re a couple from India and Poland. From Tree Village to the finish line, we make little adventures you can share, even when you’re miles apart.</p><small>What made you both laugh? What should we add for your next date? Tell us in the game page comments.</small><div id="poll"></div><button id="review" hidden>Leave a review</button></section>
     </main>
     <footer id="date-status" role="status"></footer>
   </dialog>
@@ -109,8 +110,8 @@
   <section id="join" class="screen title-bg hidden">
     <div class="panel">
       <h2>Join your sweetheart</h2>
-      <p class="sub">Starting a race saves this partner for next time.</p>
-      <input id="join-code" maxlength="8" placeholder="CODE" autocomplete="off" spellcheck="false">
+      <p class="sub">Paste an invitation or enter 8 characters. Your partner is saved when you race.</p>
+      <input id="join-code" maxlength="500" placeholder="Code or invite" autocomplete="off" spellcheck="false">
       <button class="big" id="btn-join-go" data-sfx>Join</button>
       <p class="status" id="join-status"></p>
       <button class="back" data-sfx>Back</button>
@@ -170,7 +171,7 @@
       <p class="sub" id="pause-note"></p>
       <button class="big" id="btn-resume" data-sfx>Resume</button>
       <button id="btn-restart" data-sfx>Restart</button>
-      <button id="btn-pause-settings" data-sfx>⚙ Settings</button>
+      <button id="switch">Switch track · end this run</button><button id="btn-pause-settings" data-sfx>⚙ Settings</button>
       <button id="btn-quit" data-sfx>Quit to menu</button>
     </div>
   </section>
@@ -186,7 +187,7 @@
         <button class="big alt" id="btn-rematch" data-sfx>Again!</button>
       </div>
       <div class="row">
-        <button id="btn-change-track" data-sfx>Another place</button>
+        <select id="next-place" aria-label="Next online track"></select><button id="btn-change-track" data-sfx>Another place</button>
         <button id="btn-menu" data-sfx>Menu</button>
       </div>
       <p class="status" id="result-status"></p>

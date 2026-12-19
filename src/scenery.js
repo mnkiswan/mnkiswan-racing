@@ -42,6 +42,8 @@ export async function createScenery(group, track, def, quality) {
   }
   // Romantic arches spanning the road (rose arches, heart arbors, arbors of lights).
   for (const [path, t] of def.arches || []) {
+    // The heart arbor includes a solid wooden swing across the driving line.
+    if(path==='decor/heart_arbor') continue
     const i = Math.floor(t * track.N) % track.N, p = track.pts[i], n = track.normals[i];
     for (const side of [-1, 1]) colliders.push({ x: p.x + n.x * side * (ROAD_WIDTH / 2 + 2.2), z: p.z + n.z * side * (ROAD_WIDTH / 2 + 2.2), r: 0.9 });
     jobs.push(placeModel(`models/${path}.glb`, { size: ROAD_WIDTH + 5 }).then((m) => {
@@ -151,9 +153,11 @@ async function buildInstances(group, placements, CHUNK = 100) {
 function createNoteBanners(group, track, def, groundY, colliders) {
   const boards = [];
   const postMat = new THREE.MeshStandardMaterial({ color: 0xf6efe6, roughness: 0.6 });
-  for (const [index,t] of def.notes.entries()) {
+  const gates=(def.arches||[]).filter(([path])=>path==='decor/heart_arbor').map(([,t])=>t)
+  const slots=def.notes.filter(t=>gates.every(g=>Math.abs(g-t)>.036))
+  for (const [index,t] of [...slots,...gates].entries()) {
     const i = Math.floor(t * track.N) % track.N, p = track.pts[i], n = track.normals[i], tg = track.tangents[i];
-    const overhead = index % 2 === 0;
+    const overhead = gates.includes(t) || index % 2 === 0;
     const offset = overhead ? 0 : ROAD_WIDTH / 2 + 5.5;
     const x = p.x - n.x * offset, z = p.z - n.z * offset;
     const g = new THREE.Group();

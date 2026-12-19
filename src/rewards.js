@@ -1,17 +1,19 @@
 import {trackEvent} from './events.js'
 import {key,today,restore,claim,equip,complete,gifts,styles,tasks} from './progress.js'
+import {TRACKS} from './tracks.js'
+import {xp,level,routes,accessible,unlock,boost} from './progress.js'
 import {duet} from './audio.js'
 const $=s=>document.querySelector(s)
 const p=restore(window.saves.getItem(key))
 const ad=bridge.advertisement, pay=bridge.payments
 const shop=$('#dates'), status=$('#date-status')
-const products={forever_pass:'Remove automatic ads',wedding_pack:'Wedding gold + dance'}
+const products={wings_pack:'Orchid, Aurora & Pearl wings',forever_pass:'Remove automatic ads',wedding_pack:'Wedding gold + dance'}
 let catalog=[], purchases=[], pending=null, lastRace, noAds=false, paidReady=!pay?.isSupported
 export const look=()=>p.style
-export const canTravel=()=>p.races>=2
+export const canTravel=id=>accessible(p,id)
 export const dance=()=>p.dance
 export const trailColor=id=>styles[id]?.[2]??styles.classic[2]
-const level=()=>1+Math.floor(p.races/3)
+
 const save=()=>{window.saves.setItem(key,JSON.stringify(p));refresh()}
 function button(label,action,disabled=false){
   const b=document.createElement('button')
@@ -20,13 +22,33 @@ function button(label,action,disabled=false){
 }
 function refresh(){
   const day=today()
-  $('#btn-dates').textContent='♥ '+p.wallet+' · Dates'+(p.day===day?'':' 🎁')
+  $('#btn-dates').textContent='♥ '+p.wallet+' · Dates & shop'+(p.day===day?'':' 🎁')
   $('#balance').textContent=p.wallet+' ♥'
-  $('#rank').textContent='Bond level '+level()+' · '+(3-p.races%3)+' races to next level'
+  $('#rank').textContent='Bond level '+level(p)+' · '+(3-xp(p)%3)+' XP to go'
+  $('#bond').value=xp(p)%3
+  $('#tour').textContent='Daily tour · '+(p.tourDay===day?Math.min(3,p.tour.length):0)+'/3 places · +25 ♥'
+  $('#bonus').replaceChildren()
+  if(p.boostDay===day)$('#bonus').textContent='✓ Daily boost collected'
+  else if(ad.isRewardedSupported)$('#bonus').append(button('▶ Watch ad · +1 XP & 10 ♥',()=>reward('bond_boost',()=>{
+    if(boost(p,day))status.textContent='You earned 1 XP and 10 ♥!'
+  })))
+  else $('#bonus').textContent='Video bonuses unavailable here.'
+  $('#routes').replaceChildren(...Object.entries(routes).map(([id,[cost,lv]])=>{
+    const name=TRACKS[id].name
+    return button(name+(canTravel(id)?' ✓':' · '+cost+' ♥ or Lv '+lv),()=>{
+      if(unlock(p,id)){save();status.textContent=name+' unlocked!'}
+    },canTravel(id)||p.wallet<cost)
+  }))
   $('#mission').textContent=(p.taskDay===day?'✓ ':'')+tasks[day%7][0]+(p.taskDay===day?' · Done':' · +15 ♥')
-  $('#passport').textContent=canTravel()?'✓ Moonlight Lagoon unlocked':'Moonlight Lagoon · Finish '+(2-p.races)+' more race'+(p.races?'':'s')
+  $('#passport').textContent=canTravel('moon')?'✓ Moonlight Lagoon unlocked':'Moonlight Lagoon · Finish '+(2-p.races)+' more race'+(p.races?'':'s')
   $('#badges').textContent=p.badges.join('  ·  ')||'Finish a race to earn your first keepsake.'
   const claimed=p.day===day, streak=claimed?p.streak:p.day===day-1?p.streak%7:0
+  $('#poll').replaceChildren()
+  if(bridge.analytics?.send && p.voteDay!==day){
+    $('#poll').append('What would you like next? ',...['Tracks','Outfits','Duets'].map(choice=>button(choice,()=>{
+      p.voteDay=day;trackEvent('date_feedback',{choice});save()
+    })))
+  }else if(p.voteDay===day)$('#poll').textContent='Thanks for sharing your pick ♥'
   $('#daily').replaceChildren(...gifts.map((n,i)=>{
     const cell=document.createElement('span')
     cell.textContent=i<streak?'✓':n+'♥'
@@ -54,11 +76,13 @@ function refresh(){
   } else $('#extras').append('✓ Victory dance unlocked')
   for(const item of catalog){
     if(!Object.hasOwn(products,item.id)||!item.price||!item.priceCurrencyCode||purchases.includes(item.id))continue
+    if(item.id==='wings_pack'&&['orchid','aurora','pearl'].every(s=>p.owned.includes(s)))continue
     if(item.id==='wedding_pack' && p.dance && p.owned.includes('wedding'))continue
     $('#extras').append(button(products[item.id]+' · '+item.price+' '+(item.priceCurrencyCode||''),()=>buy(item.id)))
   }
 }
 function entitle(id){
+  if(id==='wings_pack')for(const style of ['orchid','aurora','pearl'])if(!p.owned.includes(style))p.owned.push(style)
   if(id==='forever_pass')noAds=true
   if(id==='wedding_pack'){p.dance=true;if(!p.owned.includes('wedding'))p.owned.push('wedding')}
 }
@@ -98,18 +122,21 @@ function settle(state){
 }
 ad.on(bridge.EVENT_NAME.REWARDED_STATE_CHANGED,settle)
 shop.oncancel=e=>{if(pending)e.preventDefault()}
-$('#btn-dates').onclick=()=>{status.textContent='';refresh();shop.showModal()}
+$('#btn-dates').onclick=()=>{status.textContent='';refresh();shop.showModal();shop.scrollTop=0}
 $('#close-dates').onclick=()=>shop.close()
 $('#claim').onclick=()=>{
   const n=claim(p,today())
   if(n){trackEvent('daily_claim',{day:p.streak});save();duet('heart');status.textContent='Day '+p.streak+' · +'+n+' ♥'}
 }
 export function finishDate(stats){
+  if(stats.online&&stats.together&&stats.paired){
+    p.records[stats.track]=Math.max(p.records[stats.track]||0,stats.love)
+  }
   lastRace=complete(p,stats,today())
   trackEvent('race_completed',{track:stats.track,online:stats.online,together:stats.together,hearts:stats.hearts})
   save()
   const {earned,bonus,events}=lastRace
-  $('#payout').textContent='+'+(earned+bonus)+' ♥ · '+p.wallet+' banked'+(events.length?' · '+events.join(' · '):'')
+  $('#payout').textContent='+'+(earned+bonus)+' ♥ · +1 XP · Lv '+level(p)+' · '+p.wallet+' banked'+(events.length?' · '+events.join(' · '):'')
   const double=$('#double')
   double.classList.toggle('hidden',!ad.isRewardedSupported||stats.online)
   double.textContent='Watch ad · Double race hearts (+'+earned+' ♥)'
@@ -139,5 +166,13 @@ export function betweenRaces(next){
   catch{endInterstitial('failed')}
 }
 
+export const duoScores=()=>Object.entries(p.records).sort((a,b)=>b[1]-a[1])
+export function clearDuo(){p.records={};save()}
+if(bridge.social?.isRateSupported){
+  $('#review').hidden=false
+  $('#review').onclick=async()=>{
+    try{await bridge.social.rate()}catch{status.textContent='Reviews unavailable here.'}
+  }
+}
 refresh()
 restorePaid()

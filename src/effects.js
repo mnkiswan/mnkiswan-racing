@@ -13,9 +13,20 @@ export function createParticles(scene, max = 400) {
     transparent: true, depthWrite: false,
     uniforms: { scale: { value: innerHeight / 2 } },
     vertexShader: `attribute float alpha; attribute float size; attribute vec3 color; varying float vA; varying vec3 vC; uniform float scale;
-      void main(){ vA=alpha; vC=color; vec4 mv=modelViewMatrix*vec4(position,1.0); gl_PointSize=size*scale/-mv.z; gl_Position=projectionMatrix*mv; }`,
+      void main(){ vA=size<0.0?-alpha:alpha; vC=color; vec4 mv=modelViewMatrix*vec4(position,1.0); gl_PointSize=abs(size)*scale/-mv.z; gl_Position=projectionMatrix*mv; }`,
     fragmentShader: `varying float vA; varying vec3 vC;
-      void main(){ float d=length(gl_PointCoord-0.5); if(d>0.5) discard; gl_FragColor=vec4(vC, vA*smoothstep(0.5,0.15,d)); }`,
+      void main(){ vec2 uv=gl_PointCoord-0.5;
+        if(vA<0.0){
+          vec2 p=vec2(uv.x,-uv.y)*2.5;
+          float h=p.y-0.68*sqrt(abs(p.x))+0.28;
+          float edge=p.x*p.x+h*h;
+          if(edge>0.84)discard;
+          gl_FragColor=vec4(vC,-vA*(1.0-smoothstep(0.72,0.84,edge)));
+        }else{
+          float d=length(uv);
+          if(d>0.5)discard;
+          gl_FragColor=vec4(vC,vA*(1.0-smoothstep(0.15,0.5,d)));
+        } }`,
   });
   const points = new THREE.Points(g, mat); points.frustumCulled = false; scene.add(points);
   let next = 0;
@@ -23,11 +34,11 @@ export function createParticles(scene, max = 400) {
 
   return {
     /** Emit one particle at (x,y,z) with velocity, colour (hex), size (m) and lifetime (s). */
-    emit(x, y, z, vx, vy, vz, color, s, t) {
+    emit(x, y, z, vx, vy, vz, color, s, t, heart=false) {
       const i = next; next = (next + 1) % max;
       pos.set([x, y, z], i * 3); vel.set([vx, vy, vz], i * 3);
       c.set(color); col.set([c.r, c.g, c.b], i * 3);
-      size[i] = s; life[i] = maxLife[i] = t;
+      size[i] = heart?-s:s; life[i] = maxLife[i] = t;
     },
     update(dt) {
       for (let i = 0; i < max; i++) {

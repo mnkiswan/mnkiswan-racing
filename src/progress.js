@@ -6,6 +6,12 @@ export const styles = {
   mint: ['Mint comet',15,0x36ead6],
   sunset: ['Sunset sparks',30,0xffad39],
   sky: ['Starlight',45,0x9785ff],
+  berry:['Berry kiss',25,0xff245c],
+  peach:['Peach fizz',35,0xff986e],
+  lagoon:['Lagoon glow',55,0x26bfff],
+  orchid:['Orchid wings',80,0xd655ff],
+  aurora:['Northern lights',100,0x51ffab],
+  pearl:['Pearl halo',125,0xfff1f9],
   wedding: ['Wedding gold',75,0xffde88],
 }
 export const tasks = [
@@ -20,7 +26,7 @@ export const tasks = [
 export function restore(raw){
   let old
   try {old=JSON.parse(raw)} catch {}
-  return {wallet:0,races:0,owned:['classic'],style:'classic',badges:[],streak:0,...old}
+  return {routes:[],visits:[],boosts:0,records:{},wallet:0,races:0,owned:['classic'],style:'classic',badges:[],streak:0,...old}
 }
 export function claim(p,day){
   if(p.day>=day)return 0
@@ -45,6 +51,16 @@ export function complete(p,r,day){
   const earned=r.hearts+5, events=[]
   let bonus=0
   p.races++
+  if(r.track && !p.visits.includes(r.track)){
+    p.visits.push(r.track);bonus+=5;events.push('New stamp +5')
+  }
+  if(p.tourDay!==day){p.tourDay=day;p.tour=[]}
+  if(r.track&&!p.tour.includes(r.track)){
+    p.tour.push(r.track)
+    if(p.tour.length===3){bonus+=25;events.push('Date tour +25')}
+  }
+  const routeBonus=Math.min(4,Math.max(0,(r.laps||1)-1))*3
+  if(routeBonus){bonus+=routeBonus;events.push('Extra laps +'+routeBonus)}
   if(p.taskDay!==day && tasks[day%7][1](r)){
     p.taskDay=day;bonus+=15;events.push('Daily date +15')
   }
@@ -56,4 +72,20 @@ export function complete(p,r,day){
   }
   p.wallet+=earned+bonus
   return {earned,bonus,events}
+}
+
+export const routes={peach:[30,3],aurora:[65,5]}
+export const xp=p=>p.races+p.boosts
+export const level=p=>1+Math.floor(xp(p)/3)
+export function accessible(p,id){
+  if(id==='moon')return p.races>=2
+  return !Object.hasOwn(routes,id)||p.routes.includes(id)||level(p)>=routes[id][1]
+}
+export function unlock(p,id){
+  if(accessible(p,id)||p.wallet<routes[id][0])return false
+  p.wallet-=routes[id][0];p.routes.push(id);return true
+}
+export function boost(p,day){
+  if(p.boostDay===day)return false
+  p.boostDay=day;p.boosts++;p.wallet+=10;return true
 }

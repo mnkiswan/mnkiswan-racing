@@ -20,6 +20,9 @@
         },
         {
           "id": "mint_trail"
+        },
+        {
+          "id": "bond_boost"
         }
       ]
     }
@@ -45,6 +48,9 @@
     },
     {
       "id": "wedding_pack"
+    },
+    {
+      "id": "wings_pack"
     }
   ]
 }

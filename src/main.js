@@ -1,5 +1,5 @@
 import {trackEvent} from './events.js'
-import {look,canTravel,finishDate,betweenRaces,dance,trailColor} from './rewards.js'
+import {clearDuo,look,canTravel,finishDate,betweenRaces,dance,trailColor} from './rewards.js'
 import {dress} from './trim.js'
 import {addHearts} from './hearts.js';
 import * as THREE from 'three';
@@ -63,7 +63,27 @@ const DEFAULT_NOTES = [
   'Your laugh is my favourite song', 'Let’s take the long way home', 'Meet me under the stars',
   'One road, two hearts', 'You’re my happy place', 'Forever starts with us',
 ];
+DEFAULT_NOTES.push(
+  'Listen for the little things','Let kindness take the wheel','A soft word can mend a day',
+  'Slow down to stay close','Be curious, even years in','Tell me the long version',
+  'Make room for two dreams','Small promises build trust','Hold hands through the bends',
+  'Save time for silly dances','Love grows in daily choices','Take turns being brave',
+  'Remember the first hello','Ask twice. Listen longer.','Share the last strawberry',
+  'Give each other room to grow','Say thanks for ordinary days','Keep a little time for us',
+  'Some days, love makes tea','Leave a light on for me','Cheer for each other’s wins',
+  'An apology needs a change','Keep dating each other','Make a memory out of today',
+  'Let a quiet hug speak','Laugh when plans go sideways','Take a walk after the rain',
+  'Meet each other halfway','Dream out loud together','Say the kind thing now',
+  'Be gentle on hard days','We can always start again','Notice what makes them smile',
+  'Two whole hearts, one team','Grow at your own pace','Let silence feel like home')
 let dateNumber = 0;
+function writeLetters(lap){
+  const notes=Array.from({length:8},(_,i)=>DEFAULT_NOTES[(state.noteOffset+lap*8+i)%DEFAULT_NOTES.length])
+  const special=state.kind==='online'?state.partnerNote:myNote()
+  if(!lap&&typeof special==='string'&&special.trim())notes[0]=special.trim().slice(0,48)
+  if(!lap&&storyLine())notes[2]=storyLine()
+  world.scenery.setNotes(notes)
+}
 function myNote() { return (settings.note || '').trim(); }
 
 // ---------- renderer & scene ----------
@@ -139,7 +159,7 @@ function disposeWorld(group) {
 const cars = {};
 const carsReady = Promise.all(Object.keys(CARS).map((id) => createCar(id).then((c) => { c.visible = false; scene.add(c); cars[id] = c; })));
 const firstWorld = loadWorld('blossom');
-Promise.all([carsReady, firstWorld]).then(() => { $('#loading').textContent = ''; });
+Promise.all([carsReady, firstWorld]).then(() => { $('#loading').textContent = bridge.advertisement.isRewardedSupported?'Dates & shop · Watch an ad for a daily boost':'Earn hearts to unlock new places'; });
 
 // ---------- state ----------
 const state = {
@@ -209,7 +229,7 @@ function showTracks() {
     const b = document.createElement('button'); b.className = 'track-card'; b.dataset.sfx = '';
     const km = (trackLength(def) / 1000).toFixed(1);
     b.innerHTML = `<canvas width="560" height="260"></canvas><div class="info"><h3>${def.long ? '🛣️ ' : ''}${def.name}</h3><p>${def.blurb}</p><div class="best">${km} km lap${best ? ` · best ${fmtTime(best.lap)}` : ''}</div></div>`;
-    if(id==='moon'&&!canTravel()){b.disabled=true;b.querySelector('.best').textContent='🔒 Finish two races to host here'}
+    if(!canTravel(id)){b.disabled=true;b.querySelector('.best').textContent=id==='moon'?'🔒 Finish two races':'🔒 Dates & shop · '+(id==='peach'?'30 ♥ or Lv 3':'65 ♥ or Lv 5')}
     drawTrackPreview(b.querySelector('canvas'), def);
     b.addEventListener('click', () => chooseTrack(id));
     wrap.appendChild(b);
@@ -288,6 +308,7 @@ function pause() {
   if (!['countdown', 'racing'].includes(state.mode) || current !== null) return;
   state.paused = state.kind !== 'online';
   state.pausedAt = performance.now();
+  $('#switch').classList.toggle('hidden',state.kind!=='cpu')
   $('#pause-note').textContent = state.kind === 'online' ? 'The date keeps going for your sweetheart!' : '';
   $('#btn-restart').classList.toggle('hidden', state.kind === 'online');
   input.reset();
@@ -300,6 +321,7 @@ function resume() {
   }
   state.paused = false; show(null);
 }
+$('#switch').onclick=()=>{toMenu();purpose='cpu';showTracks()}
 $('#btn-pause').addEventListener('click', pause);
 $('#btn-resume').addEventListener('click', resume);
 $('#btn-restart').addEventListener('click', () => startRace(state.kind));
@@ -398,6 +420,7 @@ function pairingUI(){
 }
 function rememberPair(){
   if(!validPair(pairing))return;
+  if(savedPair?.id!==pairing)clearDuo()
   savedPair={id:pairing,region:pairRegion,car:state.myCar,track:state.trackId,laps:state.laps,mode:state.gameMode};
   pairingUI();
   window.saves.setItem(pairKey,JSON.stringify(savedPair)).catch(()=>toast('Could not save your partner on this device.'));
@@ -407,14 +430,14 @@ $('#forget-pair').onclick=async()=>{
   if(b.textContent==='Forget partner'){ b.textContent='Tap to confirm';return }
   try{
     await window.saves.setItem(pairKey,'null');
-    savedPair=null; pairing=null; pairingUI(); toast('Partner forgotten on this device.');
+    savedPair=null; pairing=null; clearDuo();pairingUI(); toast('Partner forgotten on this device.');
   }catch{toast('Could not forget partner. Try again.')}
 };
 function roomView(repeat){
   returning=repeat;
-  $('#room-title').textContent=repeat?'Your next date':'Your date code';
+  $('#room-title').textContent=repeat?'Your next date':'Invite your sweetheart';
   for(const id of ['#room-code','#btn-copy'])$(id).classList.toggle('hidden',repeat);
-  $('#room-help').textContent=repeat?'Both players tap Race together again. No code needed.':'Share this code. Racing saves this partner for next time.';
+  $('#room-help').textContent=repeat?'Both players tap Race together again. No code needed.':'Share an invite or use the code below. Your partner is saved after joining.';
 }
 $('#btn-reunite').onclick=async()=>{
   if(!savedPair || state.mode!=='menu')return;
@@ -471,7 +494,7 @@ async function hostRace() {
   const id=await session.host();
   if(net!==session || !id)return;
   $('#room-code').textContent=id;
-  $('#btn-copy').textContent=bridge.multiplayer.isInviteSupported?'Send invite':'Copy code';
+  $('#btn-copy').textContent=bridge.multiplayer.isInviteSupported?'Send invite':'Share invite';
   $('#lobby-status').textContent = 'Waiting for your sweetheart… 💗';
 }
 $('#btn-copy').addEventListener('click', async () => {
@@ -479,12 +502,23 @@ $('#btn-copy').addEventListener('click', async () => {
   if(code.length!==8)return;
   try {
     if(bridge.multiplayer.isInviteSupported) await bridge.multiplayer.inviteToRoom({text:'Race with me!'})
-    else {await navigator.clipboard.writeText(code);toast('Code copied!')}
+    else {
+      const text='Race with me ♥ Room '+code+' — https://playgama.ai/play/gw47elqfgqvv6p?payload='+code+' · Choose Join and paste this invitation.'
+      if(navigator.share){
+        try{await navigator.share({text})}
+        catch(e){
+          if(e.name==='AbortError')return
+          await navigator.clipboard.writeText(text);toast('Invite copied!')
+        }
+      }
+      else {await navigator.clipboard.writeText(text);toast('Invite copied!')}
+    }
   } catch {toast('Share the code shown above.')}
 });
 
 function joinRace(code) {
   code = code.trim().toUpperCase();
+  code=code.match(/(?:ROOM\s+|[?&](?:PAYLOAD|MULTIPLAYER_ROOM)=)([A-Z0-9]{8})\b/)?.[1]||code
   if(state.mode==='lobby')return;
   if (!/^[A-Z0-9]{8}$/.test(code)) { $('#join-status').textContent = 'Enter all 8 characters.'; return; }
   returning=false;pairing=null;
@@ -557,6 +591,13 @@ async function handleMessage(m) {
     case 'box': collect.takeBox(m.i); break;
     case 'item': remoteItem(m); break;
     case 'kissed': if (r) { emotes.show(cars[r.id], '😵'); banner('Your kiss landed! 😘', 1200); } break;
+    case 'switch':
+      if(state.isHost||!state.wantRematch.me||state.mode!=='finale'||!Object.hasOwn(TRACKS,m.track))return
+      state.trackId=m.track
+      state.mode='lobby';endFinale();loader('Next stop · '+TRACKS[m.track].name)
+      await loadWorld(m.track)
+      if(net===session)net.send({t:'ready',canRemember:!!pairing,note:myNote()})
+      break
     case 'rematch':
       state.wantRematch.them = true;
       if (state.wantRematch.me) beginRematch(); else $('#result-status').textContent = 'Your sweetheart wants another go! 💕';
@@ -662,13 +703,8 @@ function startRace(kind) {
     const rd = createDriving(rc, track, colliders); rd.place(rs.pos, rs.heading);
     state.rival = { id: rid, driving: rd, laps: createLapCounter(track.N, state.laps), ai: createAI(rc, track, rd, 0.9, together), finishTime: null, lapStart: 0, engine: createEngine(enginePitch(rid)), v: 0, item: null, itemTimer: 0 };
   }
-  // Love notes on the banners: your sweetheart's note first.
-  const offset = (dateNumber++ * 5 + TRACK_IDS.indexOf(state.trackId)) % DEFAULT_NOTES.length;
-  const notes = [...DEFAULT_NOTES.slice(offset), ...DEFAULT_NOTES.slice(0,offset)];
-  const special = kind === 'online' ? state.partnerNote : myNote();
-  if (typeof special === 'string' && special.trim()) notes[0] = special.trim().slice(0,48);
-  if (storyLine()) notes[2] = storyLine();
-  world.scenery.setNotes(notes);
+  state.noteOffset=(dateNumber++ * 7 + TRACK_IDS.indexOf(state.trackId)+Math.floor(Date.now()/86400000))%DEFAULT_NOTES.length
+  writeLetters(0)
 
   $('#hud-rival').textContent = together ? `with ${NAME[rid]} 💞` : `vs ${NAME[rid]}${kind === 'cpu' ? ' (CPU)' : ''}`;
   $('#love-meter').classList.toggle('hidden', !together);
@@ -681,6 +717,11 @@ function startRace(kind) {
   state.me.lapStart = state.startAt; if (state.rival?.laps) state.rival.lapStart = state.startAt;
   state.mode = 'countdown'; state.lastBeep = 4;
   $('#btn-rematch').disabled = false; $('#result-status').textContent = '';
+  const next=$('#next-place')
+  next.classList.toggle('hidden',kind!=='online'||!state.isHost)
+  next.disabled=false
+  next.replaceChildren(...TRACK_IDS.filter(id=>canTravel(id)||id===state.trackId).map(id=>new Option('Next · '+TRACKS[id].name,id)))
+  next.value=state.trackId
   $('#btn-change-track').classList.toggle('hidden', kind === 'online');
   const def = TRACKS[state.trackId];
   if (together) playMusic('ice-cream-date', 'ice-cream-date-intro'); else playMusic(def.music);
@@ -701,6 +742,10 @@ function onLap(me, now) {
   if (!me.bestLap || lapTime < me.bestLap) me.bestLap = lapTime;
   if (rec) { setBest(state.trackId, { lap: lapTime, car: state.myCar }); $('#hud-best').textContent = fmtTime(lapTime); }
   if (me.laps.finished) return;
+  writeLetters(me.laps.lap)
+  const car=cars[state.myCar]
+  itemFx.burst(car.position.clone().setY(car.position.y+1.8),trailColor(state.trim))
+  state.trails[state.myCar]=now+2600
   sfx(rec ? 'achievement' : 'levelup', { volume: 0.7 });
   const final = me.laps.lap === state.laps - 1;
   banner(`${final ? 'FINAL LAP! ' : ''}Lap ${fmtTime(lapTime)}${rec ? ' · New record!' : ''}`);
@@ -708,7 +753,7 @@ function onLap(me, now) {
 
 function finish(now) {
   addHearts(state.hearts);
-  finishDate({hearts:state.hearts,together:state.gameMode==='together',online:state.kind!=='cpu',
+  finishDate({laps:state.laps,paired:!!pairing&&pairing===savedPair?.id&&state.kind==='online',hearts:state.hearts,together:state.gameMode==='together',online:state.kind!=='cpu',
     hands:state.heldHands,trail:state.usedTrail,flirt:state.flirted,love:loveScore(),
     anniversary:storyInfo().anniversary,track:state.trackId});
   state.finishTime = now - state.startAt;
@@ -779,12 +824,22 @@ $('#btn-memory').addEventListener('click', () => {
 });
 $('#btn-rematch').addEventListener('click', () => {
   if (state.kind !== 'online') { return betweenRaces(()=>startRace('cpu')); }
-  state.wantRematch.me = true; net?.send({ t: 'rematch' });
+  if(state.wantRematch.me)return
+  $('#next-place').disabled=true;state.wantRematch.me = true; net?.send({ t: 'rematch' });
   if (state.wantRematch.them) beginRematch(); else $('#result-status').textContent = 'Waiting for your sweetheart… 💗';
 });
 $('#btn-change-track').addEventListener('click', () => betweenRaces(()=>{ purpose = 'cpu'; stopEngines(); endFinale(); state.mode = 'menu'; showTracks(); }));
 function beginRematch() {
   if (!state.isHost) return;
+  if(state.mode!=='finale'||!net)return
+  const id=$('#next-place').value
+  if(id!==state.trackId && canTravel(id)){
+    state.trackId=id
+    state.mode='lobby';endFinale();loader('Next stop · '+TRACKS[id].name)
+    net.send({t:'switch',track:id})
+    loadWorld(id)
+    return
+  }
   net.send({ t: 'go' }); startRace('online');
 }
 
@@ -1035,7 +1090,7 @@ function raceFrame(now, dt) {
   for (const [id, until] of Object.entries(state.trails)) {
     if (now > until || !cars[id].visible) continue;
     const c = cars[id];
-    if (Math.random() < dt * 30) particles.emit(c.position.x + Math.sin(c.rotation.y) * 2.2 + (Math.random() - 0.5), c.position.y + 1.2, c.position.z + Math.cos(c.rotation.y) * 2.2 + (Math.random() - 0.5), 0, 0.8, 0, Math.random() < 0.5 ? trailColor(state.trim) : 0xffe8cd, 0.9, 1.6);
+    if (Math.random() < dt * 30) particles.emit(c.position.x + Math.sin(c.rotation.y) * 2.2 + (Math.random() - 0.5), c.position.y + 1.2, c.position.z + Math.cos(c.rotation.y) * 2.2 + (Math.random() - 0.5), 0, 0.8, 0, Math.random() < 0.5 ? trailColor(state.trim) : 0xffe8cd, 0.75, 1.35,true);
   }
   overtakeTease(now);
 
@@ -1091,8 +1146,9 @@ Promise.all([carsReady,firstWorld]).then(()=>{
  pairingUI();
  document.body.classList.toggle('online',!!mp?.isSupported)
  show('#menu')
- if(mp?.isSupported && mp.launchRoomId){
-   show('#join'); $('#join-code').value=mp.launchRoomId; joinRace(mp.launchRoomId)
+ const room=mp?.launchRoomId||bridge.platform.payload
+ if(mp?.isSupported && typeof room==='string' && /^[A-Z0-9]{8}$/i.test(room)){
+   show('#join'); $('#join-code').value=room; joinRace(room)
  }
  bridge.setGameLoadingProgress(100)
  requestAnimationFrame(()=>bridge.platform.sendMessage('game_ready'))

@@ -208,4 +208,16 @@ TRACKS.moon = {
     lake:{center:[0,0],scale:.65,island:16,color:0x5361de},petals:0x82ecff,fireworks:true,skyLanterns:95},
   music:'love-race-2',boosts:[.08,.29,.54,.78],density:115,balloons:0
 }
+TRACKS.aurora = {
+  ...TRACKS.lanterns, name:'Aurora Waltz', blurb:'Chase jade lanterns around a double hairpin.',
+  points:[[0,125],[102,114],[155,55],[91,4],[152,-80],[58,-143],[-5,-80],[-95,-139],[-162,-48],[-90,23],[-145,98],[-70,136]],
+  env:{...TRACKS.lanterns.env, fog:0x255975, ground:0x144052, road:'#293354',kerb:['#81fadd','#ecd6ff'],petals:0x78ffea,fireworks:true},
+  boosts:[.09,.31,.52,.75,.93]
+}
+TRACKS.peach = {
+  ...TRACKS.blossom, name:'Peach Promise', blurb:'A seaside sunset with a long home straight.',
+  points:[[-152,76],[-117,-19],[-22,-38],[66,-20],[168,-31],[195,58],[121,132],[38,83],[-31,141],[-131,142]],
+  env:{...TRACKS.beach.env,petals:0xffa78b,kerb:['#f27889','#ffefdc'],balloons:4},
+  boosts:[.15,.32,.53,.77]
+}
 export const TRACK_IDS = Object.keys(TRACKS);

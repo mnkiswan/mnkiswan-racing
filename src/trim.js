@@ -28,6 +28,13 @@ export function dress(car,style){
     attach(trim,box,style,sign*.66,.81,1.48).scale.set(.09,.48,.12)
     attach(trim,box,style,sign*.98,.42,0).scale.set(.095,.09,2.25)
     attach(trim,gem,style,sign*.93,1.18,1.57)
+    if(['orchid','aurora','pearl'].includes(style)){
+      for(let i=0;i<3;i++){
+        const wing=attach(trim,gem,style,sign*(.97+i*.13),1.28+i*.07,1.56)
+        wing.scale.set(.64,1.9-i*.3,.6);wing.rotation.z=-sign*(.45+i*.25)
+      }
+    }
+    if(style==='pearl')attach(trim,ring,style,sign*.64,1.4,1.57)
     if(style==='wedding')attach(trim,ring,style,sign*.16,1.34,1.6)
   }
 }

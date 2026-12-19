@@ -465,3 +465,20 @@ body.touch-ui #rear small{display:none}
 #menu #btn-reunite{background:linear-gradient(120deg,#a72465,#623794);box-shadow:0 3px #54245f;width:100%}
 #room-help{max-width:32ch}
 #join .sub{max-width:30ch}
+#dates {margin:auto;background:linear-gradient(140deg,#ffe8df,#f4e6ff)}
+#dates header{background:linear-gradient(100deg,#55234f,#9b365e)}
+#dates section{box-shadow:0 4px 12px #7223450c}
+#routes,#looks{display:grid;gap:7px}
+#routes button,#bonus button{width:100%}
+#bonus button,#hearts button:disabled{background:#a62761;color:white;box-shadow:0 3px #721743}
+#bond{width:100%;accent-color:#d53378;margin:6px 0 10px}
+#tour,#passport{margin:10px 0;font-weight:bold;color:#88395f}
+#story{grid-column:1/-1}
+#hearts h2,#hearts p{color:#65294d;text-shadow:none;margin-bottom:12px}
+#hearts li{background:#ffebee;border-radius:10px;margin:5px;padding:10px;text-align:left}
+#hearts li:first-child{background:#ffe4a6}
+#hearts li:nth-child(-n+3):before{content:'✦ ';color:#a52e60}
+#next-place{font:inherit;max-width:50vw;border:0;border-radius:14px;padding:6px;color:#75214d}
+#join-code{letter-spacing:.09em;font-size:19px}
+#results .finale-panel,#pause .panel{max-height:93dvh;overflow:auto}
+#date-status{position:sticky;bottom:0}
