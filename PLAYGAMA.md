@@ -7,3 +7,11 @@ Bridge initializes before loading Three.js. The public token in public/playgama-
 Use two independent browser profiles. Invite a partner, pick a driver, mode and track, and enter the eight-character code in the second profile. Test both modes, the chat melodies, rematch, and leaving a room. On hosts without multiplayer the CPU option remains available.
 
 The hearts_collected board adds the local player's heart pickups once on completing a race. Period filters use the same board. Check the leaderboard on Playgama or the QA tool. Sound cues follow the effects slider and host mute.
+
+## Love & Rewards 1.2.0
+
+Run node --test tests/*.test.js before building. Daily gifts and missions use UTC days. The Date book balance is distinct from the competitive score. The seven-day chain restarts after day seven or a missed day. Finishing two races unlocks Moonlight Lagoon for hosting. Guests can join a host on that track at any level.
+
+Use Playgama QA to simulate the rewarded placements daily_gift, double_hearts, mint_trail and dance. A closed or failed ad must grant nothing. Check the game returns to normal after a skipped interstitial. Automatic ads only run between CPU races and are skipped after doubling. Use test ads only while testing.
+
+The store only displays permanent products returned by the platform catalog with a price and currency. Product IDs are forever_pass (removes automatic interstitials) and wedding_pack (matching gold set and dance). Register these as nonconsumable items and set prices in the applicable provider console before testing with its sandbox. The game does not set any real prices. No payment credentials belong in this repository.

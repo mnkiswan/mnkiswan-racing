@@ -1,10 +1,11 @@
 async function start(){
  await bridge.initialize()
  bridge.setGameLoadingProgress(5)
- const keys=['mnkiswan-racing-settings','mnkiswan-racing-best']
+ const keys=['mnkiswan-love-v1','mnkiswan-racing-settings','mnkiswan-racing-best']
  const values=await bridge.storage.get(keys).catch(()=>[])
- const cache=new Map(keys.map((k,i)=>[k,values[i]]))
- window.saves={getItem:k=>cache.get(k),setItem(k,v){cache.set(k,v);bridge.storage.set(k,v).catch(console.warn)}}
+ let writes=Promise.resolve()
+ const cache=new Map(keys.map((k,i)=>[k,typeof values[i]==="object" && values[i]!==null?JSON.stringify(values[i]):values[i]]))
+ window.saves={getItem:k=>cache.get(k),setItem(k,v){cache.set(k,v);writes=writes.then(()=>bridge.storage.set(k,v)).catch(console.warn)}}
  window.lang=bridge.platform.language
  window.hostPaused=false
  window.hostAudio=bridge.platform.isAudioEnabled!==false

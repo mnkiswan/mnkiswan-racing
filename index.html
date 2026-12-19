@@ -31,14 +31,28 @@
       </div>
       <div class="row">
         <button class="big" id="btn-cpu" data-sfx>Race with CPU</button>
-        <button class="hidden" id="btn-hearts" data-sfx>🏆 Hearts</button>
-        <button id="btn-settings" data-sfx>⚙ Settings &amp; our story</button>
+        <button id="btn-dates" data-sfx>Dates</button>
+        <button class="hidden" id="btn-hearts" data-sfx>🏆 Ranks</button>
+        <button id="btn-settings" data-sfx>⚙ Settings</button>
       </div>
       <p class="loading" id="loading">Loading…</p>
     </div>
   </section>
 
   <dialog id="hearts"><h2>Hearts collected</h2><p>Every heart you pick up counts when you finish a race.</p><select aria-label="Ranking period"><option value="permanent">All time</option><option value="daily">Today</option><option value="weekly">This week</option><option value="monthly">This month</option></select><ol></ol><button>Back</button></dialog>
+  <dialog id="dates" aria-labelledby="date-title">
+    <header><h2 id="date-title">Date book</h2><strong id="balance"></strong><button id="close-dates" aria-label="Close date book">✕</button></header>
+    <main>
+      <section><h3>Today’s date</h3><div id="mission"></div>
+        <h3>Seven days of gifts</h3><div id="daily"></div><button id="claim"></button>
+        <small>Visit on consecutive days. Resets at midnight UTC.</small>
+      </section>
+      <section><h3>Matching kart sets</h3><small>Choose a trim and trail for both drivers. The host chooses for online races.</small><div id="looks"></div></section>
+      <section><h3>Our journey</h3><div id="rank"></div><p id="passport"></p><div id="badges"></div></section>
+      <section><h3>Extras</h3><div id="extras"></div><small>Only hearts picked up on the track count toward rankings.</small></section>
+    </main>
+    <footer id="date-status" role="status"></footer>
+  </dialog>
   <!-- Car select -->
   <section id="select" class="screen title-bg hidden">
     <h2>Who's driving?</h2>
@@ -163,6 +177,7 @@
     <div class="panel finale-panel">
       <h2 id="result-title">Finished!</h2>
       <div id="result-lines"></div>
+      <div id="payout" role="status"></div><button class="hidden" id="double"></button>
       <div class="row">
         <button class="big" id="btn-memory" data-sfx>📸 Save memory</button>
         <button class="big alt" id="btn-rematch" data-sfx>Again!</button>

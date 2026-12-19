@@ -6,6 +6,22 @@
           "id": "level_completed"
         }
       ]
+    },
+    "rewarded": {
+      "placements": [
+        {
+          "id": "daily_gift"
+        },
+        {
+          "id": "double_hearts"
+        },
+        {
+          "id": "dance"
+        },
+        {
+          "id": "mint_trail"
+        }
+      ]
     }
   },
   "saas": {
@@ -21,6 +37,14 @@
   "leaderboards": [
     {
       "id": "hearts_collected"
+    }
+  ],
+  "payments": [
+    {
+      "id": "forever_pass"
+    },
+    {
+      "id": "wedding_pack"
     }
   ]
 }

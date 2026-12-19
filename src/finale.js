@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import { placeModel } from './assets.js';
 import { CARS } from './car.js';
+import { accessories } from './trim.js'
 import { heartShape } from './romance.js';
 
 /**
  * The end-of-race moment: both characters together beside their karts, a big glowing heart,
  * floating hearts and fireworks, with the camera slowly circling. Returns { update, dispose, focus }.
  */
-export async function createFinale(scene, world, cars, ambience) {
+export async function createFinale(scene, world, cars, ambience, dance, trim) {
   const track = world.track, group = new THREE.Group(); scene.add(group);
   // On the road just past the start line (flat, no tall grass in front of the camera).
   const i = Math.floor(track.N * 0.03), p = track.pts[i], n = track.normals[i], t = track.tangents[i];
@@ -25,7 +26,7 @@ export async function createFinale(scene, world, cars, ambience) {
   for (const [id, off, turn] of [['mnki', -0.75, 0.35], ['swan', 0.75, -0.35]]) {
     const m = await placeModel(CARS[id].driver, { height: 2.3 });
     if (!m) continue;
-    m.position.copy(spot).addScaledVector(side, off); m.rotation.y = face + turn; group.add(m); people.push(m);
+    m.position.copy(spot).addScaledVector(side, off); m.rotation.y = face + turn; group.add(m); people.push(m); accessories(m,trim,id);
   }
   // The rigs load in a T-pose: lower the arms, and let the inner hands reach for each other.
   if (people.length === 2) { poseArms(people[0], people[1].position); poseArms(people[1], people[0].position); }
@@ -60,6 +61,15 @@ export async function createFinale(scene, world, cars, ambience) {
       });
       small.instanceMatrix.needsUpdate = true;
       for (const [k, m] of people.entries()) m.position.y = spot.y + Math.abs(Math.sin(time * 3 + k)) * 0.12; // happy little bounce
+      if(dance) {
+        people.forEach((person,i)=>{
+          const beat=time*4.2+i*Math.PI
+          person.rotation.z=.13*Math.sin(beat)
+          person.rotation.y=face+(i?-.35:.35)+.32*Math.sin(beat)
+          person.position.y=spot.y+.23*Math.max(0,Math.sin(beat))
+        })
+        big.rotation.y=face+time*1.6
+      }
       // Slow orbit in front of the couple.
       const a = face + Math.sin(time * 0.25) * 0.55;
       camera.position.set(spot.x + Math.sin(a) * 4.4, spot.y + 1.45 + Math.sin(time * 0.3) * 0.2, spot.z + Math.cos(a) * 4.4);

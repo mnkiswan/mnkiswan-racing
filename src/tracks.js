@@ -200,4 +200,12 @@ export const TRACKS = {
   },
 };
 
+TRACKS.moon = {
+  ...TRACKS.heart, name:'Moonlight Lagoon',
+  blurb:'Drift through a lantern garden under violet skies.',
+  points:[[0,108],[76,101],[133,55],[108,0],[151,-66],[86,-125],[0,-97],[-77,-137],[-142,-74],[-108,0],[-137,65],[-65,96]],
+  env:{...TRACKS.lanterns.env, fog:0x826eb0,ground:0x285364,road:'#413766',
+    lake:{center:[0,0],scale:.65,island:16,color:0x5361de},petals:0x82ecff,fireworks:true,skyLanterns:95},
+  music:'love-race-2',boosts:[.08,.29,.54,.78],density:115,balloons:0
+}
 export const TRACK_IDS = Object.keys(TRACKS);
