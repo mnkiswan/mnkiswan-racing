@@ -138,3 +138,6 @@ export function betweenRaces(next){
   try{ad.showInterstitial('level_completed')?.catch?.(()=>endInterstitial('failed'))}
   catch{endInterstitial('failed')}
 }
+
+refresh()
+restorePaid()
