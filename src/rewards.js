@@ -1,3 +1,4 @@
+import {journalKey} from './journal.js'
 import {trackEvent} from './events.js'
 import {key,today,restore,claim,equip,complete,gifts,styles,tasks} from './progress.js'
 import {TRACKS} from './tracks.js'
@@ -5,6 +6,18 @@ import {xp,level,routes,accessible,unlock,boost} from './progress.js'
 import {duet} from './audio.js'
 const $=s=>document.querySelector(s)
 const p=restore(window.saves.getItem(key))
+const journal=JSON.parse(window.saves.getItem(journalKey))
+export function rememberRace(track,mode){
+  journal.track=track
+  journal.mode=mode
+  window.saves.setItem(journalKey,JSON.stringify(journal))
+  showJournal()
+}
+function showJournal(){
+  const name=TRACKS[journal.track]?.name
+  $('#history').textContent=journal.days+(journal.days===1?' day':' days')+' visited · '+journal.opens+(journal.opens===1?' visit':' visits')+(name?' · Last drive at '+name+' ('+(journal.mode==='together'?'Together':'Love Race')+')':'')
+}
+showJournal()
 const ad=bridge.advertisement, pay=bridge.payments
 const shop=$('#dates'), status=$('#date-status')
 const products={wings_pack:'Orchid, Aurora & Pearl wings',forever_pass:'Remove automatic ads',wedding_pack:'Wedding gold + dance'}

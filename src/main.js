@@ -1,5 +1,5 @@
 import {trackEvent} from './events.js'
-import {clearDuo,look,canTravel,finishDate,betweenRaces,dance,trailColor} from './rewards.js'
+import {rememberRace,clearDuo,look,canTravel,finishDate,betweenRaces,dance,trailColor} from './rewards.js'
 import {dress} from './trim.js'
 import {addHearts} from './hearts.js';
 import * as THREE from 'three';
@@ -726,6 +726,7 @@ function stopEngines() { state.me?.engine.stop(); state.rival?.engine?.stop(); }
 const enginePitch = (id) => (id === 'mnki' ? 1 : 1.12);
 
 function startRace(kind) {
+  rememberRace(state.trackId,state.gameMode)
   input.reset();
   trackEvent('race_started',{track:state.trackId,online:kind==='online',together:state.gameMode==='together'})
   state.loveBonus='';
