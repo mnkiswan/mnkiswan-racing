@@ -4,6 +4,7 @@ import {dress} from './trim.js'
 import {addHearts} from './hearts.js';
 import * as THREE from 'three';
 import './style.css';
+import './blossom.css';
 import '@fontsource/fredoka/500.css';
 import '@fontsource/fredoka/600.css';
 import '@fontsource/fredoka/700.css';
@@ -435,8 +436,10 @@ $('#named').onclick=()=>{
 }
 $('#close-name').onclick=()=>$('#name-box').close()
 $('#nickname').oninput=e=>e.target.setCustomValidity('')
-$('#name-form').onsubmit=e=>{
-  e.preventDefault()
+$('#nickname').onkeydown=e=>{
+  if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('#open-room').click()}
+}
+$('#open-room').onclick=()=>{
   const input=$('#nickname'),name=nickname(input.value)
   if(!name||name!==input.value.trim()){
     input.setCustomValidity('Use letters, numbers, spaces, hyphens or underscores.')
@@ -461,7 +464,10 @@ async function refreshHosts(){
         const b=document.createElement('button')
         const detail=document.createElement('small')
         detail.textContent=TRACKS[p.track].name+' · '+(p.mode==='together'?'Together':'Love Race')+' · '+id.slice(-3)
-        b.append(name,detail)
+        const label=document.createElement('span')
+        label.textContent=name
+        label.append(detail)
+        b.append(label)
         b.onclick=()=>joinRace(id,true)
         list.append(b)
       }
@@ -473,6 +479,7 @@ $('#refresh-rooms').onclick=refreshHosts
 setInterval(()=>{if(current==='#join'&&state.mode!=='lobby'&&!document.hidden&&!$('#host-list button')&&!$('#host-list').textContent.startsWith('Looking'))refreshHosts()},8000)
 function roomView(repeat){
   publicRace=false
+  $('#retry-room').classList.add('hidden')
   returning=repeat;
   $('#room-title').textContent=repeat?'Your next date':'Invite your sweetheart';
   for(const id of ['#room-code','#btn-copy'])$(id).classList.toggle('hidden',repeat);
@@ -513,6 +520,11 @@ function makeNet() {
       } else if (!state.isHost) {
         net?.close(); net = null; state.mode = 'menu';
         $('#join-status').textContent = reason; show('#join');
+      } else if(current==='#lobby'){
+        state.mode='menu'
+        $('#lobby-status').textContent=reason
+        $('#retry-room').classList.remove('hidden')
+        $('#btn-copy').classList.add('hidden')
       } else { toast(reason); toMenu(); }
     },
   });
@@ -520,6 +532,7 @@ function makeNet() {
 
 async function hostRace(name) {
   roomView(false);
+  $('#retry-room').onclick=()=>hostRace(name)
   publicRace=!!name
   if(publicRace){
     $('#room-title').textContent=name
@@ -537,7 +550,11 @@ async function hostRace(name) {
   loadWorld(state.trackId);
   makeNet();
   const session=net;
+  const slow=setTimeout(()=>{
+    if(net===session&&current==='#lobby')$('#lobby-status').textContent='Still connecting to Playgama… You can cancel and retry.'
+  },9000)
   const id=await session.host(name?{name,track:state.trackId,mode:state.gameMode}:null);
+  clearTimeout(slow)
   if(net!==session || !id)return;
   $('#room-code').textContent=id;
   if(name)$('#room-title').textContent=name+' · '+id.slice(-3)

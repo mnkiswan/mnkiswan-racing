@@ -24,15 +24,16 @@
       <h1 class="logo">MNKISWAN <span>a love race</span></h1>
       <p class="couple-line" id="couple-line">Mnki ♥ Swan</p>
     </div>
-    <div class="panel menu-panel">
+    <div class="panel menu-panel"><span class="version">v1.5.0</span>
       <button class="big hidden" id="btn-reunite" data-sfx>💞 Race together again</button>
       <div class="row">
-        <button class="big" id="named">🌸 Host by name</button>
-        <button id="btn-host" data-sfx>🔒 Private invite</button>
-        <button class="big alt" id="btn-join" data-sfx>💞 Find a host</button>
+        <button class="big" id="named">Host by name</button>
+
+        <button class="big alt" id="btn-join" data-sfx>Find a host</button>
+        <button class="big" id="btn-cpu" data-sfx>Solo</button>
       </div>
       <div class="row">
-        <button class="big" id="btn-cpu" data-sfx>Race with CPU</button>
+        <button id="btn-host" data-sfx>🔒 Private invite</button>
         <button id="btn-dates" data-sfx>Dates</button>
         <button class="hidden" id="btn-hearts" data-sfx>🏆 Ranks</button>
         <button id="btn-settings" data-sfx>⚙ Settings</button>
@@ -41,15 +42,15 @@
     </div>
   </section>
 
-  <dialog id="hearts"><h2>Heart league</h2><button id="players">Players</button> <button id="couples">Our duo</button><p></p><select aria-label="Ranking period"><option value="permanent">All time</option><option value="daily">Today</option><option value="weekly">This week</option><option value="monthly">This month</option></select><ol></ol><button id="close-ranks">Back</button></dialog>
+  <dialog id="hearts"><div class="cup-art"></div><h2>Heart league</h2><button id="players">Players</button> <button id="couples">Our duo</button><p></p><select aria-label="Ranking period"><option value="permanent">All time</option><option value="daily">Today</option><option value="weekly">This week</option><option value="monthly">This month</option></select><ol></ol><button id="close-ranks">Back</button></dialog>
   <dialog id="dates" aria-labelledby="date-title">
     <header><h2 id="date-title">Date book</h2><strong id="balance"></strong><button id="close-dates" aria-label="Close date book">✕</button></header>
     <main>
-      <section><h3>Today’s date</h3><div id="rank"></div><progress id="bond" max="3"></progress><div id="bonus"></div><p id="tour"></p><div id="mission"></div>
+      <section><div class="book-art"></div><h3>Today’s date</h3><div id="rank"></div><progress id="bond" max="3"></progress><div id="bonus"></div><p id="tour"></p><div id="mission"></div>
         <h3>Seven days of gifts</h3><div id="daily"></div><button id="claim"></button>
         <small>Visit on consecutive days. Resets at midnight UTC.</small>
       </section>
-      <section><h3>Matching kart sets</h3><small>Choose a trim and boost trail for both drivers. The host chooses for online races.</small><div id="looks"></div></section>
+      <section><div class="kart-art"></div><h3>Kart shop</h3><small>Choose a trim and boost trail for both drivers. The host chooses for online races.</small><div id="looks"></div></section>
       <section><h3>Our passport</h3><small id="history"></small><div id="routes"></div><p id="passport"></p><div id="badges"></div></section>
       <section><h3>Gifts &amp; upgrades</h3><div id="extras"></div><small>Only hearts picked up on the track count toward rankings.</small></section>
       <section id="story"><h3>A note from Mnki &amp; Swan</h3><p>We’re a couple from India and Poland. From Tree Village to the finish line, we make little adventures you can share, even when you’re miles apart.</p><small>What made you both laugh? What should we add for your next date? Tell us in the game page comments.</small><div id="poll"></div><button id="review" hidden>Leave a review</button></section>
@@ -103,21 +104,21 @@
       <p class="sub" id="lobby-track"></p>
       <p class="sub" id="room-help">Send your sweetheart this private code.</p>
       <button id="btn-copy">Copy code</button>
-      <p class="status" id="lobby-status">Waiting for your sweetheart…</p>
+      <button class="hidden" id="retry-room">Retry hosting</button><p role="status" class="status" id="lobby-status">Waiting for your sweetheart…</p>
       <button class="back" data-sfx>Cancel</button>
     </div>
   </section>
 
   <dialog id="name-box">
-    <form id="name-form">
-      <h2>Host by name</h2>
+    <div id="name-form">
+      <h2>Host by name</h2><div class="duet-art"></div>
       <p>Anyone can tap your nickname to race. Use a nickname you’re happy to share.</p>
-      <input id="nickname" required maxlength="18" autocomplete="off" placeholder="Your nickname" aria-label="Public nickname">
+      <input id="nickname" required maxlength="18" autocomplete="off" enterkeyhint="go" placeholder="Your nickname" aria-label="Public nickname">
       <select id="public-mode" aria-label="Game mode"><option value="race">Love Race</option><option value="together">Together</option></select>
       <select id="public-track" aria-label="Track"></select>
-      <button type="submit">Open room ♥</button>
+      <button type="button" id="open-room">Open room ♥</button>
       <button type="button" id="close-name">Back</button>
-    </form>
+    </div>
   </dialog>
   <section id="join" class="screen title-bg hidden">
     <div class="panel">
@@ -193,7 +194,7 @@
   <!-- Finale overlay (results + memory) -->
   <section id="results" class="screen finale hidden">
     <div class="panel finale-panel">
-      <h2 id="result-title">Finished!</h2>
+      <div class="win-art"></div><h2 id="result-title">Finished!</h2>
       <div id="result-lines"></div>
       <div id="payout" role="status"></div><button class="hidden" id="double"></button>
       <div class="row">

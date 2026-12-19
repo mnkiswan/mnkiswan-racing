@@ -53,7 +53,7 @@ export function createNet({onOpen,onMessage,onClose,matchRole}, mp=bridge.multip
       if(match)matchRole(host)
       if(!host)send(match?{t:'hello',pair:match}:{t:'hello'})
       return id
-    }).catch(e=>end(e.code==='MULTIPLAYER_ROOM_FULL'?'Room full.':host?'Could not open a room. Try again.':'Could not join. Check the code and try again.'))
+    }).catch(e=>end(e.code==='MULTIPLAYER_ROOM_FULL'?'Room full.':host?'Playgama could not open the room. Check your connection and retry. '+(e?.code||''):'Could not join. Check the code and try again.'))
     return pending
   }
   return {host:listing=>connect(null,null,null,listing),join:connect,reconnect:(id,region)=>connect(null,id,region),send,close}
