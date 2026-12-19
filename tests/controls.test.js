@@ -42,3 +42,12 @@ test('opposing inputs, pause, tilt, multi-touch and lost focus',()=>{
   assert.equal(input.sampleTurn(),0)
   assert.equal(input.rear,false)
 })
+
+import {boostTrail} from '../src/driving.js'
+test('hearts require a moving kart with a live boost or slipstream speed bonus',()=>{
+ assert.equal(boostTrail({},34),false)
+ assert.equal(boostTrail({boosting:true},0),false)
+ assert.equal(boostTrail({boosting:true},28),true)
+ assert.equal(boostTrail({speedUp:true},38),true)
+ assert.equal(boostTrail({boosting:false},43),false)
+})

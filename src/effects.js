@@ -29,6 +29,7 @@ export function createParticles(scene, max = 400) {
         } }`,
   });
   const points = new THREE.Points(g, mat); points.frustumCulled = false; scene.add(points);
+  const owners=new Array(max)
   let next = 0;
   const c = new THREE.Color();
 
@@ -38,7 +39,13 @@ export function createParticles(scene, max = 400) {
       const i = next; next = (next + 1) % max;
       pos.set([x, y, z], i * 3); vel.set([vx, vy, vz], i * 3);
       c.set(color); col.set([c.r, c.g, c.b], i * 3);
-      size[i] = heart?-s:s; life[i] = maxLife[i] = t;
+      owners[i]=heart; size[i] = heart?-s:s; life[i] = maxLife[i] = t;
+    },
+    stopTrail(id){
+      for(let i=0;i<max;i++)if(owners[i]===id){
+        life[i]=alpha[i]=0
+        owners[i]=null
+      }
     },
     update(dt) {
       for (let i = 0; i < max; i++) {

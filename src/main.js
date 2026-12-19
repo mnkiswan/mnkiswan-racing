@@ -13,7 +13,7 @@ import { createScenery } from './scenery.js';
 import { TRACKS, TRACK_IDS } from './tracks.js';
 import { CARS, createCar, animateCar } from './car.js';
 import { createControls, goFullscreen, isTouch } from './controls.js';
-import { createDriving, spinWheels } from './driving.js';
+import { boostTrail, createDriving, spinWheels } from './driving.js';
 import { createLapCounter, fmtTime } from './race.js';
 import { createNet,browseRooms } from './net.js';
 import { createAI } from './ai.js';
@@ -170,7 +170,7 @@ const state = {
   myCar: 'mnki', trackId: 'blossom', laps: settings.laps,
   me: null, rival: null,
   partnerNote: '',
-  love: 0, partnerLove: 0, hearts: 0, trails: {}, station: -1,
+  love: 0, partnerLove: 0, hearts: 0, station: -1,
   startAt: 0, finishTime: null, wantRematch: { me: false, them: false },
 };
 let net = null, finale = null;
@@ -198,6 +198,7 @@ document.addEventListener('click', (e) => { if (e.target.closest('[data-sfx]')) 
 
 function endFinale() { finale?.dispose(); finale = null; }
 function toMenu() {
+  particles.clear()
   input.reset();
   net?.close(); net = null;
   stopEngines(); endFinale(); itemFx.clear(); collect.clear();
@@ -335,7 +336,6 @@ addEventListener('keydown', (e) => {
   if (em !== undefined && current === null) sendEmote(em);
   if (current === null && state.me) {
     if (e.code === 'KeyH') sendHonk();
-    if (e.code === 'KeyT') sendTrail();
     if (e.code === 'KeyM') nextStation();
     if (e.code === 'KeyQ') toggleChat();
   }
@@ -351,7 +351,6 @@ function toggleChat(open) {
 }
 $('#btn-chat').addEventListener('click', () => toggleChat());
 $('#btn-honk').addEventListener('click', () => sendHonk());
-$('#btn-trail').addEventListener('click', () => sendTrail());
 $('#btn-radio').addEventListener('click', () => nextStation());
 const cool = {};
 const ready = (k, ms) => { const t = performance.now(); if ((cool[k] || 0) > t) return false; cool[k] = t + ms; return true; };
@@ -369,12 +368,6 @@ function sendPhrase(i) {
   state.flirted=true; emotes.say(cars[state.myCar], PHRASES[i]); duet(state.myCar);
   if (state.kind === 'online') net?.send({ t: 'chat', i });
   cpuAnswers(() => {duet(state.rival.id); emotes.say(partnerCar(), REPLIES[Math.floor(Math.random() * REPLIES.length)]);});
-}
-function sendTrail() {
-  if (!state.me || !ready('trail', 4500)) return;
-  state.usedTrail=true; state.trails[state.myCar] = performance.now() + 4000; sfx('achievement', { volume: 0.4, rate: 1.5 });
-  $('#btn-trail').classList.add('on'); setTimeout(() => $('#btn-trail').classList.remove('on'), 4000);
-  if (state.kind === 'online') net?.send({ t: 'trail' });
 }
 /** Radio: the music both of you hear. Changing the station changes it for your sweetheart too. */
 function setStation(i, by) {
@@ -624,7 +617,7 @@ async function handleMessage(m) {
     case 's': {
       if (!r || !r.snaps) break;
       noteOffset(m.ts);
-      const snaps = r.snaps;
+      r.lastUpdate=performance.now(); const snaps = r.snaps;
       if (!snaps.length || m.ts > snaps[snaps.length - 1].ts) snaps.push(m);
       else if (!snaps.some((s) => s.ts === m.ts)) { snaps.push(m); snaps.sort((a, b) => a.ts - b.ts); }
       if (snaps.length > 40) snaps.splice(0, snaps.length - 40);
@@ -639,7 +632,6 @@ async function handleMessage(m) {
     case 'honk': if (r) { honk(0.3); emotes.show(cars[r.id], '📯'); } break;
     case 'chat': if (r && PHRASES[m.i]) { emotes.say(cars[r.id], PHRASES[m.i]); duet(r.id); } break;
     case 'say': if (r && typeof m.text === 'string') emotes.say(cars[r.id], m.text.slice(0, 40)); break;
-    case 'trail': if (r) state.trails[r.id] = performance.now() + 4000; break;
     case 'radio': if (STATIONS[m.i]) setStation(m.i, r ? NAME[r.id] : ''); break;
     case 'hands': if(r && state.gameMode==='together' && !state.heldHands){state.heldHands=true;state.love=Math.min(100,state.love+5);duet('hands');banner('Hand in hand! +5 love 💞',1600)} break;
     case 'heart': collect.takeHeart(m.i); break;
@@ -744,7 +736,7 @@ function startRace(kind) {
   const s = track.startSlot(mySlot); driving.place(s.pos, s.heading);
   state.me = { driving, laps: createLapCounter(track.N, state.laps), lapStart: 0, bestLap: null, engine: createEngine(enginePitch(state.myCar)), out: {}, item: null };
   state.finishTime = null; state.wantRematch = { me: false, them: false };
-  state.love = 0; state.partnerLove = 0; state.hearts = 0; state.trails = {}; state.station = -1; state.wasAhead = undefined; toggleChat(false);
+  state.love = 0; state.partnerLove = 0; state.hearts = 0; state.station = -1; state.wasAhead = undefined; toggleChat(false);
   clock.samples = []; clock.offset = null;
   particles.clear(); skids.clear();
   collect.build(track, together ? 'together' : 'race');
@@ -801,7 +793,6 @@ function onLap(me, now) {
   writeLetters(me.laps.lap)
   const car=cars[state.myCar]
   itemFx.burst(car.position.clone().setY(car.position.y+1.8),trailColor(state.trim))
-  state.trails[state.myCar]=now+2600
   sfx(rec ? 'achievement' : 'levelup', { volume: 0.7 });
   const final = me.laps.lap === state.laps - 1;
   banner(`${final ? 'FINAL LAP! ' : ''}Lap ${fmtTime(lapTime)}${rec ? ' · New record!' : ''}`);
@@ -927,7 +918,7 @@ function updateRemote(r, rc, now, dt) {
   }
   let dh = h - rc.rotation.y; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); rc.rotation.y += dh * k;
   r.v = v; r.st = st;
-  r.state = { drifting: !!src.d, boosting: !!src.b, onRoad: true, driftCharge: 0 };
+  r.state = { drifting: !!src.d, boosting: !!src.b, speedUp: !!src.fast, onRoad: true, driftCharge: 0 };
   spinWheels(rc, v, st, dt);
 }
 
@@ -1138,15 +1129,17 @@ function raceFrame(now, dt) {
     }
   }
 
-  if(state.trim!=='classic' && state.mode==='racing' && Math.abs(me.driving.speed)>9){
-    state.trails[state.myCar]=Math.max(state.trails[state.myCar]||0,now+100)
-    if(r)state.trails[r.id]=Math.max(state.trails[r.id]||0,now+100)
-  }
-  // --- heart trails & overtake teasing ---
-  for (const [id, until] of Object.entries(state.trails)) {
-    if (now > until || !cars[id].visible) continue;
-    const c = cars[id];
-    if (Math.random() < dt * 30) particles.emit(c.position.x + Math.sin(c.rotation.y) * 2.2 + (Math.random() - 0.5), c.position.y + 1.2, c.position.z + Math.cos(c.rotation.y) * 2.2 + (Math.random() - 0.5), 0, 0.8, 0, Math.random() < 0.5 ? trailColor(state.trim) : 0xffe8cd, 0.75, 1.35,true);
+  // Each kart uses its own boost state, including network snapshots.
+  for(const id of Object.keys(cars)){
+    const c=cars[id],mine=id===state.myCar
+    const active=mine?boostTrail(out,me.driving.speed):
+      r?.id===id&&r.finishTime==null&&(!r.snaps||performance.now()-r.lastUpdate<500)&&boostTrail(r.state,r.v)
+    if(state.mode!=='racing'||!c.visible||!active){
+      particles.stopTrail(id)
+      continue
+    }
+    if(mine)state.usedTrail=true
+    if (Math.random() < dt * 30) particles.emit(c.position.x + Math.sin(c.rotation.y) * 2.2 + (Math.random() - 0.5), c.position.y + 1.2, c.position.z + Math.cos(c.rotation.y) * 2.2 + (Math.random() - 0.5), 0, 0.8, 0, Math.random() < 0.5 ? trailColor(state.trim) : 0xffe8cd, 0.75, 0.55,id);
   }
   overtakeTease(now);
 
@@ -1158,7 +1151,7 @@ function raceFrame(now, dt) {
       const sp = me.driving.speed, h = myCar.rotation.y;
       net.send({ t: 's', ts: now, x: +myCar.position.x.toFixed(2), z: +myCar.position.z.toFixed(2), h: +h.toFixed(3), v: +sp.toFixed(2),
         vx: +(-Math.sin(h) * sp).toFixed(2), vz: +(-Math.cos(h) * sp).toFixed(2), st: +me.driving.steer.toFixed(2),
-        d: out.drifting ? 1 : 0, b: out.boosting ? 1 : 0, p: +me.laps.progress().toFixed(4), l: me.laps.lap, lv: Math.round(state.love) });
+        d: out.drifting ? 1 : 0, b: out.boosting ? 1 : 0, fast: out.speedUp ? 1 : 0, p: +me.laps.progress().toFixed(4), l: me.laps.lap, lv: Math.round(state.love) });
     }
     if (pingTimer > 2) { pingTimer = 0; net.send({ t: 'ping', ts: now }); }
   }

@@ -119,7 +119,7 @@ export function createDriving(car, track, colliders) {
     // Stuck (e.g. wedged against a building): auto-respawn hint.
     stuckTime = enabled && up && Math.abs(fwd) < 1.5 ? stuckTime + dt : 0;
 
-    Object.assign(out, { onRoad, drifting, boosting: boostTime > 0, slip, stuck: stuckTime > 3, driftCharge });
+    Object.assign(out, { onRoad, drifting, boosting: boostTime > 0, speedUp: slipstream>0 && fwd>MAX_SPEED, slip, stuck: stuckTime > 3, driftCharge });
     spinWheels(car, fwd, steer, dt);
     return out;
   }
@@ -159,4 +159,8 @@ export function spinWheels(car, speed, steer, dt) {
     w.spin.rotation.x -= speed * dt / car.userData.wheelRadius;
     if (w.front) w.wheel.rotation.y = steer * 0.45;
   }
+}
+
+export function boostTrail(state,speed){
+  return speed>0 && !!(state?.boosting||state?.speedUp)
 }
