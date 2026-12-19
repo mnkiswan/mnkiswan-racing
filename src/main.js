@@ -1,3 +1,4 @@
+import {addHearts} from './hearts.js';
 import * as THREE from 'three';
 import './style.css';
 import '@fontsource/fredoka/500.css';
@@ -11,12 +12,12 @@ import { CARS, createCar, animateCar } from './car.js';
 import { createControls, goFullscreen, isTouch } from './controls.js';
 import { createDriving, spinWheels } from './driving.js';
 import { createLapCounter, fmtTime } from './race.js';
-import { createNet, makeCode } from './net.js';
+import { createNet } from './net.js';
 import { createAI } from './ai.js';
 import { createParticles, carParticles, createSkids } from './effects.js';
 import { createRenderer } from './render.js';
 import { createEnvironment } from './environment.js';
-import { playMusic, sfx, beep, createEngine, setVolumes, honk } from './audio.js';
+import { duet, playMusic, sfx, beep, createEngine, setVolumes, honk } from './audio.js';
 import { loadSettings, saveSettings, resolveQuality, QUALITY, getBest, setBest } from './settings.js';
 import { createCollectibles, createItemFx, createEmotes, createAmbience, rollItem, ITEMS, EMOTES, PHRASES, REPLIES, OVERTAKE, PASSED, STATIONS } from './romance.js';
 import { createFinale, saveMemory } from './finale.js';
@@ -86,7 +87,6 @@ function applyTouchClasses() {
 applyTouchClasses();
 if (touchUI && settings.steer === 'tilt') addEventListener('pointerdown', () => input.setTilt(true), { once: true }); // iOS asks on a tap
 // Phones: go full screen + landscape on the first menu tap (browsers only allow it during a tap).
-if (touchUI) document.addEventListener('click', (e) => { if (e.target.closest('#menu button, .card, .mode-card, .track-card, #btn-join-go')) goFullscreen(); });
 $('#rotate-hint').addEventListener('click', (e) => e.currentTarget.classList.add('dismissed'));
 const particles = createParticles(scene);
 const skids = createSkids(scene);
@@ -171,7 +171,6 @@ function toMenu() {
   stopEngines(); endFinale(); itemFx.clear(); collect.clear();
   state.mode = 'menu'; state.rival = null; state.paused = false;
   for (const c of Object.values(cars)) c.visible = false;
-  history.replaceState(null, '', location.pathname);
   updateCoupleLine();
   show('#menu');
 }
@@ -331,9 +330,9 @@ function sendHonk() {
 }
 function sendPhrase(i) {
   if (!state.me || !ready('chat', 900)) return;
-  emotes.say(cars[state.myCar], PHRASES[i]); sfx('pop', { volume: 0.5, rate: 1.5 });
+  emotes.say(cars[state.myCar], PHRASES[i]); duet(state.myCar);
   if (state.kind === 'online') net?.send({ t: 'chat', i });
-  cpuAnswers(() => emotes.say(partnerCar(), REPLIES[Math.floor(Math.random() * REPLIES.length)]));
+  cpuAnswers(() => {duet(state.rival.id); emotes.say(partnerCar(), REPLIES[Math.floor(Math.random() * REPLIES.length)]);});
 }
 function sendTrail() {
   if (!state.me || !ready('trail', 4500)) return;
@@ -375,6 +374,7 @@ function makeNet() {
     onMessage: handleMessage,
     onClose: (reason) => {
       if (state.mode === 'menu') return;
+      net=null;
       if (['racing', 'countdown', 'done', 'finale'].includes(state.mode)) {
         toast(reason);
         state.kind = 'cpu-gone'; if (state.rival) { cars[state.rival.id].visible = false; state.rival.engine?.stop(); state.rival = null; }
@@ -389,25 +389,33 @@ function makeNet() {
 
 async function hostRace() {
   state.isHost = true; state.kind = 'online';
-  const code = makeCode();
+  const code = '…';
   $('#room-code').textContent = code;
   $('#lobby-track').textContent = `${state.gameMode === 'together' ? '💞 Together' : '🏁 Love Race'} · ${TRACKS[state.trackId].name} · ${state.laps} lap${state.laps > 1 ? 's' : ''}`;
   $('#lobby-status').textContent = 'Opening the room…';
   show('#lobby'); state.mode = 'lobby';
   loadWorld(state.trackId);
   makeNet();
-  await net.host(code);
+  const session=net;
+  const id=await session.host();
+  if(net!==session || !id)return;
+  $('#room-code').textContent=id;
+  $('#btn-copy').textContent=bridge.multiplayer.isInviteSupported?'Send invite':'Copy code';
   $('#lobby-status').textContent = 'Waiting for your sweetheart… 💗';
 }
 $('#btn-copy').addEventListener('click', async () => {
-  const url = `${location.origin}${location.pathname}?join=${$('#room-code').textContent}`;
-  try { await navigator.clipboard.writeText(url); $('#btn-copy').textContent = 'Link copied! 💌'; } catch { prompt('Copy this link:', url); }
-  setTimeout(() => { $('#btn-copy').textContent = 'Copy invite link'; }, 2000);
+  const code=$('#room-code').textContent;
+  if(code.length!==8)return;
+  try {
+    if(bridge.multiplayer.isInviteSupported) await bridge.multiplayer.inviteToRoom({text:'Race with me!'})
+    else {await navigator.clipboard.writeText(code);toast('Code copied!')}
+  } catch {toast('Share the code shown above.')}
 });
 
 function joinRace(code) {
   code = code.trim().toUpperCase();
-  if (code.length !== 5) { $('#join-status').textContent = 'Codes are 5 letters.'; return; }
+  if(state.mode==='lobby')return;
+  if (!/^[A-Z0-9]{8}$/.test(code)) { $('#join-status').textContent = 'Enter all 8 characters.'; return; }
   state.isHost = false; state.kind = 'online'; state.mode = 'lobby';
   $('#join-status').textContent = 'Connecting…';
   makeNet(); net.join(code);
@@ -422,22 +430,27 @@ function noteOffset(sent) {
 }
 
 async function handleMessage(m) {
-  const r = state.rival;
+  const r = state.rival, session=net;
+  if(!session || state.kind!=='online')return;
   switch (m.t) {
     case 'full': toast('That date already has two people.'); toMenu(); break;
     case 'setup':
+      if(state.isHost || state.mode!=='lobby' || !Object.hasOwn(TRACKS,m.track) || !Object.hasOwn(CARS,m.hostCar) || ![1,2,3,5].includes(m.laps) || !['race','together'].includes(m.mode))return;
       state.myCar = other(m.hostCar); state.trackId = m.track; state.laps = m.laps; state.gameMode = m.mode || 'race'; state.partnerNote = m.note || '';
       $('#join-status').textContent = `Connected! You're ${NAME[state.myCar]} at ${TRACKS[m.track].name}. Loading… 💗`;
       await Promise.all([carsReady, loadWorld(m.track)]);
+      if(net!==session)return;
       net.send({ t: 'ready', note: myNote() });
       break;
     case 'ready':
+      if(!state.isHost || state.mode!=='lobby')return;
       state.partnerNote = m.note || '';
       $('#lobby-status').textContent = 'Your sweetheart is here! 💞';
       await Promise.all([carsReady, loadWorld(state.trackId)]);
+      if(net!==session)return;
       net.send({ t: 'go' }); startRace('online');
       break;
-    case 'go': startRace('online'); break;
+    case 'go': if(!state.isHost && (state.mode==='lobby'||state.wantRematch.me))startRace('online'); break;
     case 's': {
       if (!r || !r.snaps) break;
       noteOffset(m.ts);
@@ -454,7 +467,7 @@ async function handleMessage(m) {
     case 'finish': if (r) { r.finishTime = m.time; updateResults(); } break;
     case 'emote': if (r) { emotes.show(cars[r.id], EMOTES[m.e]); sfx('pop', { volume: 0.6, rate: 1.3 }); } break;
     case 'honk': if (r) { honk(0.3); emotes.show(cars[r.id], '📯'); } break;
-    case 'chat': if (r && PHRASES[m.i]) { emotes.say(cars[r.id], PHRASES[m.i]); sfx('pop', { volume: 0.5, rate: 1.5 }); } break;
+    case 'chat': if (r && PHRASES[m.i]) { emotes.say(cars[r.id], PHRASES[m.i]); duet(r.id); } break;
     case 'say': if (r && typeof m.text === 'string') emotes.say(cars[r.id], m.text.slice(0, 40)); break;
     case 'trail': if (r) state.trails[r.id] = performance.now() + 4000; break;
     case 'radio': if (STATIONS[m.i]) setStation(m.i, r ? NAME[r.id] : ''); break;
@@ -499,7 +512,7 @@ function useItem() {
     if (state.kind === 'online') net?.send({ t: 'item', k, x, y: car.position.y, z });
   }
   if (k === 'kiss') {
-    sfx('pop', { volume: 0.8, rate: 0.8 }); emotes.show(car, '😘');
+    duet('kiss'); emotes.show(car, '😘');
     if (state.kind === 'online') {
       itemFx.kiss(car, () => (state.rival ? cars[state.rival.id].position : null), null); // visual; they decide the hit
       net?.send({ t: 'item', k });
@@ -515,7 +528,7 @@ function remoteItem(m) {
   if (m.k === 'kiss') {
     emotes.show(rc, '😘');
     itemFx.kiss(rc, () => me.position, () => {
-      if (state.me) { state.me.driving.spin(0.9); shake = 0.4; sfx('bonk', { volume: 0.6, rate: 1.4 }); banner('Kissed! 😳', 1000); net?.send({ t: 'kissed' }); }
+      if (state.me) { state.me.driving.spin(0.9); shake = 0.4; duet('kiss'); banner('Kissed! 😳', 1000); net?.send({ t: 'kissed' }); }
     });
   }
 }
@@ -535,6 +548,7 @@ function stopEngines() { state.me?.engine.stop(); state.rival?.engine?.stop(); }
 const enginePitch = (id) => (id === 'mnki' ? 1 : 1.12);
 
 function startRace(kind) {
+  state.loveBonus='';
   stopEngines(); endFinale(); itemFx.clear();
   state.kind = kind; state.paused = false;
   const track = world.track, colliders = world.scenery.colliders, together = state.gameMode === 'together';
@@ -602,6 +616,7 @@ function onLap(me, now) {
 }
 
 function finish(now) {
+  addHearts(state.hearts);
   state.finishTime = now - state.startAt;
   state.mode = 'done';
   if (state.kind === 'online') net?.send({ t: 'finish', time: state.finishTime });
@@ -622,10 +637,11 @@ async function startFinale() {
   }
   state.mode = 'finale';
   stopEngines(); setItem(null); emotes.clear(); itemFx.clear();
-  playMusic('next-to-you');
+  playMusic('next-to-you'); duet('finish');
   finale = await createFinale(scene, world, cars, ambience);
   updateResults();
   show('#results');
+  if(state.kind==='cpu') bridge.advertisement.showInterstitial('level_completed');
 }
 
 function loveScore() { return Math.round(state.kind === 'online' ? (state.love + state.partnerLove) / 2 : state.love); }
@@ -636,7 +652,7 @@ function updateResults() {
   if (state.gameMode === 'together') {
     const score = loveScore();
     title = score >= 85 ? 'Perfect date! 💞' : score >= 55 ? 'Sweet date 💗' : 'Cute date 💕';
-    lines.push(`<div class="score">Love meter ${score}%</div>`, `<div>${state.hearts} hearts collected together · ${fmtTime(state.finishTime)}</div>`);
+    lines.push(`<div class="score">Love meter ${score}%</div>`, `<div>${state.hearts} hearts you collected · ${fmtTime(state.finishTime)}</div>`);
   } else {
     const rn = r ? NAME[r.id] + (state.kind === 'cpu' ? ' (CPU)' : '') : '';
     title = !r || amAhead() ? `${me} wins! 🏆` : `${rn} wins! 🏆`;
@@ -770,6 +786,8 @@ function drawMinimap() {
 const perf = { t: 0, n: 0 };
 let last = performance.now(), sendTimer = 0, pingTimer = 0, hudTimer = 0, frames = 0, fpsTime = 0;
 renderer.setAnimationLoop((now) => {
+  if(document.hidden || window.hostPaused) return;
+  if(current && $(current).classList.contains("title-bg")) {last=now;return}
   const rawDt = (now - last) / 1000; last = now;
   const dt = Math.min(rawDt, 0.05);
   frames++; fpsTime += rawDt;
@@ -839,7 +857,7 @@ function raceFrame(now, dt) {
     const got = collect.check(myCar.position);
     for (const i of got.hearts) {
       collect.takeHeart(i); state.hearts++; if (together) state.love = Math.min(100, state.love + 1.5);
-      sfx('coin', { volume: 0.45, rate: 1.5 + Math.random() * 0.3 }); itemFx.burst(myCar.position.clone().setY(myCar.position.y + 1.2), 0xff6f9a);
+      duet('heart'); itemFx.burst(myCar.position.clone().setY(myCar.position.y + 1.2), 0xff6f9a);
       if (state.kind === 'online') net?.send({ t: 'heart', i });
       $('#hud-hearts').textContent = String(state.hearts);
     }
@@ -895,6 +913,7 @@ function raceFrame(now, dt) {
       me.driving.slipstream = drafting ? 5 : 0;
       if (drafting && !hands) bonus = 'slipstream »';
     } else me.driving.slipstream = 0;
+    if(bonus==='holding hands ♥' && state.loveBonus!==bonus) duet('hands');
     state.loveBonus = bonus;
 
     // Gentle bump between karts.
@@ -914,10 +933,10 @@ function raceFrame(now, dt) {
   }
   overtakeTease(now);
 
-  // --- network: 30 position updates a second, ping every 2 s ---
+  // --- network: 15 position updates a second, ping every 2 s ---
   if (state.kind === 'online' && net) {
     sendTimer += dt; pingTimer += dt;
-    if (sendTimer >= 1 / 30) {
+    if (sendTimer >= 1 / 15) {
       sendTimer = 0;
       const sp = me.driving.speed, h = myCar.rotation.y;
       net.send({ t: 's', ts: now, x: +myCar.position.x.toFixed(2), z: +myCar.position.z.toFixed(2), h: +h.toFixed(3), v: +sp.toFixed(2),
@@ -955,7 +974,19 @@ function raceFrame(now, dt) {
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); view.setSize(innerWidth, innerHeight); particles.resize(); });
 
 // Invite link: ?join=CODE goes straight to joining.
-const invite = new URLSearchParams(location.search).get('join');
-if (invite) { show('#join'); $('#join-code').value = invite; joinRace(invite); } else show('#menu');
 
 if (import.meta.env.DEV) window.__game = { state, cars, renderer, scene, camera, view, applyQuality, settings, get world() { return world; }, loadWorld, clock, input, feed: handleMessage, startRace, collect, ambience, startFinale, raceFrame, itemFx, emotes };
+window.addEventListener('hostchange',()=>{if(window.hostPaused||document.hidden) pause()})
+document.addEventListener('contextmenu',e=>e.preventDefault())
+if(window.lang==='es') { $('#btn-cpu').textContent='Jugar'; $('#btn-settings').textContent='Ajustes' }
+bridge.setGameLoadingProgress(55)
+Promise.all([carsReady,firstWorld]).then(()=>{
+ const mp=bridge.multiplayer
+ document.body.classList.toggle('online',!!mp?.isSupported)
+ show('#menu')
+ if(mp?.isSupported && mp.launchRoomId){
+   show('#join'); $('#join-code').value=mp.launchRoomId; joinRace(mp.launchRoomId)
+ }
+ bridge.setGameLoadingProgress(100)
+ requestAnimationFrame(()=>bridge.platform.sendMessage('game_ready'))
+})

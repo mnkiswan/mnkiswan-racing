@@ -1,0 +1,26 @@
+{
+  "advertisement": {
+    "interstitial": {
+      "placements": [
+        {
+          "id": "level_completed"
+        }
+      ]
+    }
+  },
+  "saas": {
+    "publicToken": "cmxugoic84qu3gy0hamco3j5o",
+    "leaderboards": {
+      "platforms": [
+        "playgama",
+        "qa_tool",
+        "mock"
+      ]
+    }
+  },
+  "leaderboards": [
+    {
+      "id": "hearts_collected"
+    }
+  ]
+}

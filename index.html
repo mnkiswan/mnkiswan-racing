@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="en">
 <head>
+  <script src="https://bridge.playgama.com/v2/stable/playgama-bridge.js"></script>
+<style>#btn-memory,body:not(.online) #btn-host,body:not(.online) #btn-join,#btn-fullscreen{display:none!important}body{user-select:none}</style>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#ff5c8a">
@@ -17,7 +19,7 @@
   <div id="app"></div>
 
   <!-- Title -->
-  <section id="menu" class="screen title-bg">
+  <section id="menu" class="hidden screen title-bg">
     <div class="title-block">
       <h1 class="logo">MNKISWAN <span>a love race</span></h1>
       <p class="couple-line" id="couple-line">Mnki ♥ Swan</p>
@@ -28,13 +30,15 @@
         <button class="big alt" id="btn-join" data-sfx>💞 Join with a code</button>
       </div>
       <div class="row">
-        <button id="btn-cpu" data-sfx>Play here with the CPU</button>
+        <button class="big" id="btn-cpu" data-sfx>Race with CPU</button>
+        <button class="hidden" id="btn-hearts" data-sfx>🏆 Hearts</button>
         <button id="btn-settings" data-sfx>⚙ Settings &amp; our story</button>
       </div>
       <p class="loading" id="loading">Loading…</p>
     </div>
   </section>
 
+  <dialog id="hearts"><h2>Hearts collected</h2><p>Every heart you pick up counts when you finish a race.</p><select aria-label="Ranking period"><option value="permanent">All time</option><option value="daily">Today</option><option value="weekly">This week</option><option value="monthly">This month</option></select><ol></ol><button>Back</button></dialog>
   <!-- Car select -->
   <section id="select" class="screen title-bg hidden">
     <h2>Who's driving?</h2>
@@ -78,10 +82,10 @@
   <section id="lobby" class="screen title-bg hidden">
     <div class="panel">
       <h2>Your date code</h2>
-      <div class="code" id="room-code">-----</div>
+      <div class="code" id="room-code">…</div>
       <p class="sub" id="lobby-track"></p>
-      <p class="sub">Send your sweetheart this code or the invite link.</p>
-      <button id="btn-copy">Copy invite link</button>
+      <p class="sub">Send your sweetheart this private code.</p>
+      <button id="btn-copy">Copy code</button>
       <p class="status" id="lobby-status">Waiting for your sweetheart…</p>
       <button class="back" data-sfx>Cancel</button>
     </div>
@@ -90,7 +94,7 @@
   <section id="join" class="screen title-bg hidden">
     <div class="panel">
       <h2>Join your sweetheart</h2>
-      <input id="join-code" maxlength="5" placeholder="CODE" autocomplete="off" spellcheck="false">
+      <input id="join-code" maxlength="8" placeholder="CODE" autocomplete="off" spellcheck="false">
       <button class="big" id="btn-join-go" data-sfx>Join</button>
       <p class="status" id="join-status"></p>
       <button class="back" data-sfx>Back</button>
@@ -224,6 +228,6 @@
     <button id="rotate-hint">📱↻ Turn your phone sideways for the best view <small>(tap to hide)</small></button>
   </div>
 
-  <script type="module" src="/src/main.js"></script>
+  <script type="module" src="/src/start.js"></script>
 </body>
 </html>

@@ -3,7 +3,7 @@ const KEY = 'mnkiswan-racing-settings';
 export const DEFAULTS = {
   music: 0.6,        // 0..1
   sfx: 0.8,          // 0..1
-  quality: 'auto',   // auto | low | medium | high
+  quality: 'low',   // auto | low | medium | high
   camera: 'chase',   // chase | close
   laps: 3,
   showFps: false,
@@ -15,10 +15,10 @@ export const DEFAULTS = {
 };
 
 export function loadSettings() {
-  try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { ...DEFAULTS }; }
+  try { return { ...DEFAULTS, ...JSON.parse(window.saves.getItem(KEY) || '{}') }; } catch { return { ...DEFAULTS }; }
 }
 export function saveSettings(s) {
-  try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* private mode */ }
+  try { window.saves.setItem(KEY, JSON.stringify(s)); } catch { /* private mode */ }
 }
 
 /** Resolves 'auto' to a concrete level from the device. */
@@ -36,7 +36,7 @@ export const QUALITY = {
 };
 
 const BEST = 'mnkiswan-racing-best';
-export function getBest(trackId) { try { return JSON.parse(localStorage.getItem(BEST) || '{}')[trackId] || null; } catch { return null; } }
+export function getBest(trackId) { try { return JSON.parse(window.saves.getItem(BEST) || '{}')[trackId] || null; } catch { return null; } }
 export function setBest(trackId, rec) {
-  try { const all = JSON.parse(localStorage.getItem(BEST) || '{}'); all[trackId] = rec; localStorage.setItem(BEST, JSON.stringify(all)); } catch { /* ignore */ }
+  try { const all = JSON.parse(window.saves.getItem(BEST) || '{}'); all[trackId] = rec; window.saves.setItem(BEST, JSON.stringify(all)); } catch { /* ignore */ }
 }

@@ -21,6 +21,7 @@ function unlock() {
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
   ctx = new AC();
   master = ctx.createGain(); master.connect(ctx.destination);
+  syncAudio();
   sfxGain = ctx.createGain(); sfxGain.gain.value = volumes.sfx; sfxGain.connect(master);
   musicGain = ctx.createGain(); musicGain.gain.value = volumes.music; musicGain.connect(master);
   try { ctx.createMediaElementSource(music).connect(musicGain); } catch { /* fall back to element volume */ music.volume = volumes.music; }
@@ -102,7 +103,7 @@ export function createEngine(pitch = 1) {
       nodes.o1.frequency.setTargetAtTime(f, t, 0.05);
       nodes.o2.frequency.setTargetAtTime(f * 0.5, t, 0.05);
       nodes.filt.frequency.setTargetAtTime(500 + s * 1600 + throttle * 500, t, 0.08);
-      nodes.g.gain.setTargetAtTime((0.035 + 0.05 * throttle + 0.03 * s) * loud, t, 0.08);
+      nodes.g.gain.setTargetAtTime((0.024 + 0.035 * throttle + 0.021 * s) * loud, t, 0.08);
       nodes.sg.gain.setTargetAtTime(Math.min(slip, 1) * 0.12 * loud, t, 0.05);
     },
     stop() {
@@ -127,5 +128,37 @@ export function honk(volume = 0.35) {
       g.gain.setValueAtTime(volume * 0.5, t0 + start + 0.1); g.gain.exponentialRampToValueAtTime(0.001, t0 + start + 0.14);
       o.connect(g).connect(sfxGain); o.start(t0 + start); o.stop(t0 + start + 0.15);
     }
+  }
+}
+function syncAudio(){
+ music.muted=!window.hostAudio||window.hostPaused||document.hidden
+ if(master) master.gain.value=music.muted?0:1
+}
+window.addEventListener('hostchange',syncAudio)
+
+// A plucked question and answer. Both voices come together at the finish.
+const melodies={
+  mnki:[[0,67],[.12,71],[.29,74]],
+  swan:[[0,76],[.14,74],[.29,72]],
+  heart:[[0,84],[.085,88]],
+  kiss:[[0,79],[.09,83],[.19,86],[.32,88]],
+  hands:[[0,60],[.06,67],[.14,72],[.22,76],[.34,79]],
+  finish:[[0,60],[.12,64],[.24,67],[.36,71],[.54,69],[.72,65],[.84,69],[.96,72],[1.2,60],[1.2,67],[1.2,76],[1.2,84]]
+}
+const nextCue={}
+export function duet(key){
+  if(!ctx || music.muted || !melodies[key] || ctx.currentTime<nextCue[key])return
+  nextCue[key]=ctx.currentTime+(key==='hands'?6:key==='heart'?.16:.45)
+  for(const [delay,midi] of melodies[key]){
+    const t=ctx.currentTime+.015+delay
+    const tail=key==='finish'||key==='hands'?.86:.36
+    const osc=ctx.createOscillator(), gain=ctx.createGain()
+    osc.type=key==='mnki'?'triangle':'sine'
+    osc.frequency.value=440*2**((midi-69)/12)
+    gain.gain.setValueAtTime(0,t)
+    gain.gain.linearRampToValueAtTime(midi>80?.065:.115,t+.009)
+    gain.gain.exponentialRampToValueAtTime(.0001,t+tail)
+    osc.connect(gain).connect(sfxGain)
+    osc.start(t); osc.stop(t+tail+.02)
   }
 }
