@@ -24,7 +24,7 @@ export function createNet({onOpen,onMessage,onClose,matchRole}, mp=bridge.multip
   function send(packet) {
     if(active && entered) mp.send('date-v1',packet)
   }
-  function connect(code,match,region) {
+  function connect(code,match,region,listing) {
     host=!code
     pending=pending.then(async()=>{
       if(!active)return
@@ -46,14 +46,42 @@ export function createNet({onOpen,onMessage,onClose,matchRole}, mp=bridge.multip
         if(!active)return
         id=await mp.joinOrCreateRoom({maxPlayers:2,filter:{dateV1:match}})
         host=mp.isHost
-      } else id=host ? await mp.createRoom({maxPlayers:2}) : await mp.joinRoom(code)
+      } else id=host ? await mp.createRoom({maxPlayers:2,...(listing?{isVisible:true,filter:{namedRace:1},properties:listing}:{})}) : await mp.joinRoom(code)
       if(!active){await mp.leaveRoom();return}
       entered=true
+      if(listing)mp.setRoomProperties({joinCode:id})
       if(match)matchRole(host)
       if(!host)send(match?{t:'hello',pair:match}:{t:'hello'})
       return id
     }).catch(e=>end(e.code==='MULTIPLAYER_ROOM_FULL'?'Room full.':host?'Could not open a room. Try again.':'Could not join. Check the code and try again.'))
     return pending
   }
-  return {host:()=>connect(),join:connect,reconnect:(id,region)=>connect(null,id,region),send,close}
+  return {host:listing=>connect(null,null,null,listing),join:connect,reconnect:(id,region)=>connect(null,id,region),send,close}
+}
+
+// Bridge uses one selected region per browser. Serialize scans with room changes.
+export function browseRooms(active,append,mp=bridge.multiplayer){
+  const scan=pending.then(async()=>{
+    if(!active())return
+    const regions=await mp.getRegions()
+    const home=mp.region
+    let successes=0
+    try{
+      for(const region of new Set([home,...regions])){
+        if(!active())return
+        if(!region)continue
+        try{
+          if(mp.region!==region)await mp.setRegion(region)
+          const rooms=await mp.getRooms({filter:{namedRace:1},maxPlayers:2,limit:50})
+          if(active())append(rooms)
+          successes++
+        }catch{}
+      }
+    }finally{
+      if(home&&mp.region!==home)await mp.setRegion(home)
+    }
+    if(!successes)throw Error('Room list unavailable')
+  })
+  pending=scan.catch(()=>{})
+  return scan
 }

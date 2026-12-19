@@ -482,3 +482,14 @@ body.touch-ui #rear small{display:none}
 #join-code{letter-spacing:.09em;font-size:19px}
 #results .finale-panel,#pause .panel{max-height:93dvh;overflow:auto}
 #date-status{position:sticky;bottom:0}
+#name-box{margin:auto;width:min(400px,94vw);border:none;border-radius:24px;background:#fff6ee;color:#65294d;max-height:94dvh;overflow:auto;padding:20px}
+#name-box::backdrop{background:#331d35b8}
+#name-form{display:grid;gap:10px;text-align:center}
+#name-form h2{color:#922c58;text-shadow:none}
+#name-form input,#name-form select{font:inherit;color:#522240;border:2px solid #ffb7ce;border-radius:14px;padding:10px;background:white;min-width:0;width:100%}
+#join .panel{max-height:94dvh;overflow:auto;justify-content:flex-start;gap:9px}
+#join .panel>*{flex-shrink:0}
+#host-list{display:grid;gap:8px;padding:6px;width:min(78vw,360px);max-height:32dvh;overflow:auto;text-align:center;touch-action:pan-y}
+#host-list button{background:linear-gradient(105deg,#aa275b,#744498);color:white;overflow-wrap:anywhere}
+#host-list small{display:block;font-size:13px;margin-top:3px}
+#menu .menu-panel{max-height:88dvh;overflow:auto}

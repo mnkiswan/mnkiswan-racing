@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <script src="https://bridge.playgama.com/v2/stable/playgama-bridge.js"></script>
-<style>#btn-memory,body:not(.online) #btn-host,body:not(.online) #btn-join,#btn-fullscreen{display:none!important}body{user-select:none}</style>
+<style>#btn-memory,body:not(.online) #named,body:not(.online) #btn-host,body:not(.online) #btn-join,#btn-fullscreen{display:none!important}body{user-select:none}</style>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#ff5c8a">
@@ -27,8 +27,9 @@
     <div class="panel menu-panel">
       <button class="big hidden" id="btn-reunite" data-sfx>💞 Race together again</button>
       <div class="row">
-        <button class="big" id="btn-host" data-sfx>💌 Invite your sweetheart</button>
-        <button class="big alt" id="btn-join" data-sfx>💞 Join a date</button>
+        <button class="big" id="named">🌸 Host by name</button>
+        <button id="btn-host" data-sfx>🔒 Private invite</button>
+        <button class="big alt" id="btn-join" data-sfx>💞 Find a host</button>
       </div>
       <div class="row">
         <button class="big" id="btn-cpu" data-sfx>Race with CPU</button>
@@ -107,10 +108,23 @@
     </div>
   </section>
 
+  <dialog id="name-box">
+    <form id="name-form">
+      <h2>Host by name</h2>
+      <p>Anyone can tap your nickname to race. Use a nickname you’re happy to share.</p>
+      <input id="nickname" required maxlength="18" autocomplete="off" placeholder="Your nickname" aria-label="Public nickname">
+      <select id="public-mode" aria-label="Game mode"><option value="race">Love Race</option><option value="together">Together</option></select>
+      <select id="public-track" aria-label="Track"></select>
+      <button type="submit">Open room ♥</button>
+      <button type="button" id="close-name">Back</button>
+    </form>
+  </dialog>
   <section id="join" class="screen title-bg hidden">
     <div class="panel">
-      <h2>Join your sweetheart</h2>
-      <p class="sub">Paste an invitation or enter 8 characters. Your partner is saved when you race.</p>
+      <h2>Tap a host to race</h2>
+      <div id="host-list"></div>
+      <button id="refresh-rooms">Refresh hosts</button>
+      <small>Or join a private invite</small>
       <input id="join-code" maxlength="500" placeholder="Code or invite" autocomplete="off" spellcheck="false">
       <button class="big" id="btn-join-go" data-sfx>Join</button>
       <p class="status" id="join-status"></p>
