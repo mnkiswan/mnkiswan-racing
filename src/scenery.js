@@ -151,20 +151,31 @@ async function buildInstances(group, placements, CHUNK = 100) {
 function createNoteBanners(group, track, def, groundY, colliders) {
   const boards = [];
   const postMat = new THREE.MeshStandardMaterial({ color: 0xf6efe6, roughness: 0.6 });
-  for (const t of def.notes || []) {
+  for (const [index,t] of def.notes.entries()) {
     const i = Math.floor(t * track.N) % track.N, p = track.pts[i], n = track.normals[i], tg = track.tangents[i];
-    const side = -1, d = ROAD_WIDTH / 2 + 5.5;
-    const x = p.x + n.x * side * d, z = p.z + n.z * side * d, y = groundY(x, z);
-    const g = new THREE.Group(); g.position.set(x, y, z);
-    // Face the oncoming cars, turned 35° toward the road.
-    g.rotation.y = Math.atan2(-tg.x, -tg.z) + side * 0.6; // painted (+Z) face toward the approaching karts
+    const overhead = index % 2 === 0;
+    const offset = overhead ? 0 : ROAD_WIDTH / 2 + 5.5;
+    const x = p.x - n.x * offset, z = p.z - n.z * offset;
+    const g = new THREE.Group();
+    g.position.set(x,overhead ? p.y : Math.max(p.y-1,groundY(x,z)),z);
+    g.rotation.y = Math.atan2(-tg.x, -tg.z) - (overhead ? 0 : .6);
     const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 384;
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-    const board = new THREE.Mesh(new THREE.BoxGeometry(9, 3.4, 0.25), [postMat, postMat, postMat, postMat, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: def.env.night ? 0.9 : 0.15 }), postMat]);
-    board.position.y = 4.4; board.castShadow = true; g.add(board);
-    for (const px of [-3.6, 3.6]) { const post = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 4.4, 8), postMat); post.position.set(px, 2.2, 0); post.castShadow = true; g.add(post); }
-    group.add(g); colliders.push({ x, z, r: 2.2 });
-    boards.push({ cv, tex });
+    // Separate front and rear faces keep the lettering readable in both directions.
+    const face = new THREE.MeshBasicMaterial({map:tex,toneMapped:false});
+    const height=overhead?8.5:4.4, width=overhead?ROAD_WIDTH+3:9;
+    const board = new THREE.Mesh(new THREE.BoxGeometry(width,3.4,.25), [postMat,postMat,postMat,postMat,face,face]);
+    board.position.y=height; board.name='Love letter'; g.add(board);
+    const span=overhead ? ROAD_WIDTH/2+1 : 3.6;
+    for (const px of [-span,span]) {
+      const post=new THREE.Mesh(new THREE.CylinderGeometry(.16,.2,height+2,8),postMat);
+      post.position.set(px,height/2-1,0); g.add(post);
+    }
+    group.add(g)
+    if(!overhead)colliders.push({x,z,r:2.2});
+    const data={cv,tex};
+    boards.push(data);
+    paint(data,'You make my heart race');
   }
   function paint(b, text) {
     const g = b.cv.getContext('2d'), W = b.cv.width, H = b.cv.height;
@@ -173,10 +184,10 @@ function createNoteBanners(group, track, def, groundY, colliders) {
     g.fillStyle = '#fff8f4'; roundRect(g, 22, 22, W - 44, H - 44, 36); g.fill();
     g.fillStyle = '#ff5c8a'; for (const [hx, hy, s] of [[70, 70, 1.1], [W - 70, H - 70, 1.1], [W - 80, 64, 0.7], [76, H - 70, 0.7]]) heart(g, hx, hy, 26 * s);
     g.fillStyle = '#c2185b'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    let size = 92; g.font = `700 ${size}px Fredoka, sans-serif`;
+    let size = 114; g.font = `700 ${size}px Fredoka, sans-serif`;
     const lines = wrap(g, text, W - 200);
     while (lines.length > 2 || lines.some((l) => g.measureText(l).width > W - 180)) { size -= 6; g.font = `700 ${size}px Fredoka, sans-serif`; lines.splice(0, lines.length, ...wrap(g, text, W - 200)); if (size < 40) break; }
-    lines.forEach((l, k) => g.fillText(l, W / 2, H / 2 + (k - (lines.length - 1) / 2) * size * 1.1));
+    lines.forEach((l, k) => g.fillText(l, W / 2, H / 2 + (k - (lines.length - 1) / 2) * size * 1.1,W-160));
     b.tex.needsUpdate = true;
   }
   return { setNotes(texts) { boards.forEach((b, i) => paint(b, texts[i % texts.length] || '')); } };

@@ -57,7 +57,13 @@ function updateCoupleLine() {
   $('#couple-line').innerHTML = html;
 }
 updateCoupleLine();
-const DEFAULT_NOTES = ['You make my heart race 💗', 'Mnki ♥ Swan', 'Forever my favourite co-driver', 'I choose you, every lap'];
+const DEFAULT_NOTES = [
+  'You make my heart race', 'I choose you, every lap', 'Home is wherever you are',
+  'Save me a kiss at the finish', 'My favourite view is you', 'I love our little detours',
+  'Your laugh is my favourite song', 'Let’s take the long way home', 'Meet me under the stars',
+  'One road, two hearts', 'You’re my happy place', 'Forever starts with us',
+];
+let dateNumber = 0;
 function myNote() { return (settings.note || '').trim(); }
 
 // ---------- renderer & scene ----------
@@ -123,7 +129,9 @@ async function loadWorld(id) {
 }
 function disposeWorld(group) {
   group.traverse((o) => {
-    if (o.isInstancedMesh) o.dispose();
+    if(o.name==='Love letter'){
+      o.geometry.dispose(); o.material[4].map.dispose(); o.material[4].dispose();
+    } else if (o.isInstancedMesh) o.dispose();
     else if (o.isMesh && (o.geometry.type === 'PlaneGeometry' || o.userData.road)) { o.geometry.dispose(); o.material.map?.dispose?.(); o.material.dispose?.(); }
   });
 }
@@ -170,6 +178,7 @@ document.addEventListener('click', (e) => { if (e.target.closest('[data-sfx]')) 
 
 function endFinale() { finale?.dispose(); finale = null; }
 function toMenu() {
+  input.reset();
   net?.close(); net = null;
   stopEngines(); endFinale(); itemFx.clear(); collect.clear();
   state.mode = 'menu'; state.rival = null; state.paused = false;
@@ -280,7 +289,7 @@ function pause() {
   state.pausedAt = performance.now();
   $('#pause-note').textContent = state.kind === 'online' ? 'The date keeps going for your sweetheart!' : '';
   $('#btn-restart').classList.toggle('hidden', state.kind === 'online');
-  for (const k in input) input[k] = false;
+  input.reset();
   show('#pause');
 }
 function resume() {
@@ -553,6 +562,7 @@ function stopEngines() { state.me?.engine.stop(); state.rival?.engine?.stop(); }
 const enginePitch = (id) => (id === 'mnki' ? 1 : 1.12);
 
 function startRace(kind) {
+  input.reset();
   trackEvent('race_started',{track:state.trackId,online:kind==='online',together:state.gameMode==='together'})
   state.loveBonus='';
   state.heldHands=state.flirted=state.usedTrail=false;
@@ -585,7 +595,11 @@ function startRace(kind) {
     state.rival = { id: rid, driving: rd, laps: createLapCounter(track.N, state.laps), ai: createAI(rc, track, rd, 0.9, together), finishTime: null, lapStart: 0, engine: createEngine(enginePitch(rid)), v: 0, item: null, itemTimer: 0 };
   }
   // Love notes on the banners: your sweetheart's note first.
-  const notes = [state.partnerNote || (kind === 'online' ? '' : myNote()), 'Mnki ♥ Swan', storyLine()].map((n, i) => n || DEFAULT_NOTES[i % DEFAULT_NOTES.length]);
+  const offset = (dateNumber++ * 5 + TRACK_IDS.indexOf(state.trackId)) % DEFAULT_NOTES.length;
+  const notes = [...DEFAULT_NOTES.slice(offset), ...DEFAULT_NOTES.slice(0,offset)];
+  const special = kind === 'online' ? state.partnerNote : myNote();
+  if (typeof special === 'string' && special.trim()) notes[0] = special.trim().slice(0,48);
+  if (storyLine()) notes[2] = storyLine();
   world.scenery.setNotes(notes);
 
   $('#hud-rival').textContent = together ? `with ${NAME[rid]} 💞` : `vs ${NAME[rid]}${kind === 'cpu' ? ' (CPU)' : ''}`;
@@ -740,18 +754,18 @@ function updateRemote(r, rc, now, dt) {
 
 // ---------- camera ----------
 const camLook = new THREE.Vector3(), camPos = new THREE.Vector3();
-let shake = 0;
+let shake = 0, lookingBack = false;
 function camTarget(car, speed) {
   const close = settings.camera === 'close';
   const tall = car.userData.tall ? 1 : 0; // Tripo karts are taller (big chibi heads): sit the camera higher
   const back = (close ? 6 : 8.2) + tall * 0.3 + Math.min(Math.abs(speed) / 45, 1) * 1.6, height = (close ? 3.2 : 4.0) + tall * 0.8;
   return camPos.set(0, height, back).applyAxisAngle(THREE.Object3D.DEFAULT_UP, car.rotation.y).add(car.position);
 }
-function snapCamera() { const c = cars[state.myCar]; camera.position.copy(camTarget(c, 0)); camera.lookAt(c.position); }
+function snapCamera() { lookingBack = false; const c = cars[state.myCar]; camera.position.copy(camTarget(c, 0)); camera.lookAt(c.position); }
 function updateCamera(dt, speed, out, now) {
   const c = cars[state.myCar];
   const introLeft = state.startAt - 3000 - now;
-  if (introLeft > 0) {
+  if (introLeft > 0 && !input.rear) {
     // Intro: sweep around the two karts on the grid.
     const r = state.rival ? cars[state.rival.id] : c, mid = c.position.clone().lerp(r.position, 0.5);
     const t = 1 - introLeft / 2000, a = c.rotation.y + Math.PI * 0.9 - t * Math.PI * 0.9;
@@ -760,9 +774,15 @@ function updateCamera(dt, speed, out, now) {
     envFx.follow(c.position);
     return;
   }
-  camera.position.lerp(camTarget(c, speed), 1 - Math.exp(-7 * dt));
+  const flipped = lookingBack !== input.rear;
+  lookingBack = input.rear;
+  if (lookingBack) {
+    // Look over the driver without reversing the controls or moving through the kart.
+    camera.position.set(0, 3.8, -5.6).applyAxisAngle(THREE.Object3D.DEFAULT_UP,c.rotation.y).add(c.position);
+  } else if (flipped) camera.position.copy(camTarget(c,speed));
+  else camera.position.lerp(camTarget(c, speed), 1 - Math.exp(-7 * dt));
   if (world.track.heightAt) { const gy = world.track.heightAt(camera.position.x, camera.position.z) + 1.2; if (camera.position.y < gy) camera.position.y = gy; }
-  const ahead = Math.min(Math.abs(speed) / 45, 1) * 4;
+  const ahead = lookingBack ? -5 : Math.min(Math.abs(speed) / 45, 1) * 4;
   camLook.set(c.position.x - Math.sin(c.rotation.y) * ahead, c.position.y + (c.userData.tall ? 2.2 : 1.4), c.position.z - Math.cos(c.rotation.y) * ahead);
   if (shake > 0.01) { camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake; shake *= Math.exp(-8 * dt); }
   camera.lookAt(camLook);

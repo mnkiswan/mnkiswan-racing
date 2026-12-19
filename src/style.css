@@ -450,3 +450,15 @@ body.touch-ui .hud-box.right .speed-mini { display: block; }
  #tracks .track-card h3{font-size:13px}
  #tracks .track-card .best{margin-top:2px}
 }
+.touch .steer,#rear,[data-touch]{touch-action:none;-webkit-touch-callout:none}
+body.touch-ui.tilt .touch .steer{display:flex}
+.touch .steer .pad{transform:none!important}
+#rear{pointer-events:auto;position:absolute;top:12px;right:calc(50% + 42px);background:#352640dc;color:white;border:2px solid #fff9;border-radius:16px;padding:7px 12px;box-shadow:none;transform:none}
+#rear small{color:#ffcae1}
+#rear.down{background:#c52964;border-color:white}
+body.touch-ui #rear{right:calc(50% + 56px);top:8px;padding:8px 9px;font-size:14px}
+body.touch-ui #rear small{display:none}
+@media(max-width:480px){body.touch-ui #rear{right:calc(50% - 27px);top:54px;width:54px}}
+@media(orientation:landscape) and (max-height:540px){
+  body.touch-ui #love-meter{top:auto;bottom:calc(16px + var(--sb));width:clamp(88px,calc(100vw - 475px),245px)}
+}

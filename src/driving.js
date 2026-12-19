@@ -30,7 +30,7 @@ export function createDriving(car, track, colliders) {
     out.bump = 0; out.boostStarted = !!out.pendingBoost; out.pendingBoost = false; out.turbo = 0;
 
     const up = enabled && input.up, down = enabled && input.down, hand = enabled && input.brake;
-    const want = enabled ? (input.axis ?? ((input.left ? 1 : 0) - (input.right ? 1 : 0))) : 0;
+    const want = enabled ? (input.sampleTurn?.() ?? input.axis ?? ((input.left ? 1 : 0) - (input.right ? 1 : 0))) : 0;
     steer += (want - steer) * Math.min(1, dt * 9);
 
     // Boost pads.
