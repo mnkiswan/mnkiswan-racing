@@ -1,7 +1,7 @@
 // Bridge has one room per browser. Serialize transitions so a cancelled join
 // cannot remove a newer session when its promise eventually settles.
 let pending = Promise.resolve()
-export function createNet({onOpen,onMessage,onClose}, mp=bridge.multiplayer) {
+export function createNet({onOpen,onMessage,onClose,matchRole}, mp=bridge.multiplayer) {
   const events=bridge.EVENT_NAME
   let active=true, entered=false, paired=false, host=false
   const listeners=[]
@@ -24,7 +24,7 @@ export function createNet({onOpen,onMessage,onClose}, mp=bridge.multiplayer) {
   function send(packet) {
     if(active && entered) mp.send('date-v1',packet)
   }
-  function connect(code) {
+  function connect(code,match,region) {
     host=!code
     pending=pending.then(async()=>{
       if(!active)return
@@ -33,18 +33,27 @@ export function createNet({onOpen,onMessage,onClose}, mp=bridge.multiplayer) {
       listen('MESSAGE_RECEIVED',({type,data})=>{
         if(!active || type!=='date-v1' || !data || typeof data.t!=='string') return
         if(host && data.t==='hello' && !paired) {
+          if(match && data.pair!==match){end('Could not confirm this partner.');return}
           paired=true
           mp.setRoomOpen(false)
           onOpen()
         } else if(data.t!=='hello') onMessage(data)
       })
-      const id=host ? await mp.createRoom({maxPlayers:2}) : await mp.joinRoom(code)
+      let id
+      if(match){
+        // Only a client with this exact random filter can find our waiting room.
+        if(region)await mp.setRegion(region)
+        if(!active)return
+        id=await mp.joinOrCreateRoom({maxPlayers:2,filter:{dateV1:match}})
+        host=mp.isHost
+      } else id=host ? await mp.createRoom({maxPlayers:2}) : await mp.joinRoom(code)
       if(!active){await mp.leaveRoom();return}
       entered=true
-      if(!host)send({t:'hello'})
+      if(match)matchRole(host)
+      if(!host)send(match?{t:'hello',pair:match}:{t:'hello'})
       return id
     }).catch(e=>end(e.code==='MULTIPLAYER_ROOM_FULL'?'Room full.':host?'Could not open a room. Try again.':'Could not join. Check the code and try again.'))
     return pending
   }
-  return {host:()=>connect(),join:connect,send,close}
+  return {host:()=>connect(),join:connect,reconnect:(id,region)=>connect(null,id,region),send,close}
 }

@@ -462,3 +462,6 @@ body.touch-ui #rear small{display:none}
 @media(orientation:landscape) and (max-height:540px){
   body.touch-ui #love-meter{top:auto;bottom:calc(16px + var(--sb));width:clamp(88px,calc(100vw - 475px),245px)}
 }
+#menu #btn-reunite{background:linear-gradient(120deg,#a72465,#623794);box-shadow:0 3px #54245f;width:100%}
+#room-help{max-width:32ch}
+#join .sub{max-width:30ch}

@@ -255,6 +255,7 @@ async function chooseTrack(id) {
 
 // ---------- settings ----------
 function openSettings(from) {
+  pairingUI();
   settingsReturn = from;
   $('#set-music').value = settings.music; $('#set-sfx').value = settings.sfx; $('#set-fps').checked = settings.showFps;
   $('#set-since').value = settings.since || ''; $('#set-note').value = settings.note || '';
@@ -381,9 +382,63 @@ function overtakeTease(now) {
 }
 
 // ---------- networking ----------
+const pairKey='mnkiswan-pair-v1';
+const validPair=id=>typeof id==='string' && /^[0-9a-f]{32}$/.test(id);
+let savedPair=null, pairing=null, returning=false, pairRegion=null;
+try{
+  const data=JSON.parse(window.saves.getItem(pairKey)||'null');
+  if(data && validPair(data.id) && Object.hasOwn(CARS,data.car) &&
+     Object.hasOwn(TRACKS,data.track) && [1,2,3,5].includes(data.laps) &&
+     ['race','together'].includes(data.mode)) savedPair=data;
+}catch{}
+function pairingUI(){
+  $('#btn-reunite').classList.toggle('hidden',!savedPair || !bridge.multiplayer?.isSupported);
+  $('#saved-pair').classList.toggle('hidden',!savedPair || state.mode!=='menu');
+  $('#forget-pair').textContent='Forget partner';
+}
+function rememberPair(){
+  if(!validPair(pairing))return;
+  savedPair={id:pairing,region:pairRegion,car:state.myCar,track:state.trackId,laps:state.laps,mode:state.gameMode};
+  pairingUI();
+  window.saves.setItem(pairKey,JSON.stringify(savedPair)).catch(()=>toast('Could not save your partner on this device.'));
+}
+$('#forget-pair').onclick=async()=>{
+  const b=$('#forget-pair');
+  if(b.textContent==='Forget partner'){ b.textContent='Tap to confirm';return }
+  try{
+    await window.saves.setItem(pairKey,'null');
+    savedPair=null; pairing=null; pairingUI(); toast('Partner forgotten on this device.');
+  }catch{toast('Could not forget partner. Try again.')}
+};
+function roomView(repeat){
+  returning=repeat;
+  $('#room-title').textContent=repeat?'Your next date':'Your date code';
+  for(const id of ['#room-code','#btn-copy'])$(id).classList.toggle('hidden',repeat);
+  $('#room-help').textContent=repeat?'Both players tap Race together again. No code needed.':'Share this code. Racing saves this partner for next time.';
+}
+$('#btn-reunite').onclick=async()=>{
+  if(!savedPair || state.mode!=='menu')return;
+  roomView(true);
+  pairing=savedPair.id;pairRegion=savedPair.region;
+  Object.assign(state,{isHost:false,kind:'online',mode:'lobby',myCar:savedPair.car,trackId:savedPair.track,laps:savedPair.laps,gameMode:savedPair.mode});
+  $('#lobby-track').textContent=TRACKS[state.trackId].name+' · '+(state.gameMode==='race'?'Love Race':'Together');
+  $('#lobby-status').textContent='Finding your sweetheart…';
+  show('#lobby');
+  makeNet();
+  const session=net;
+  await session.reconnect(pairing,pairRegion);
+  if(net===session && state.mode==='lobby' && state.isHost)$('#lobby-status').textContent='Waiting for your sweetheart… 💗';
+  if(net===session)setTimeout(()=>{
+    if(net===session && state.mode==='lobby')$('#room-help').textContent='Still waiting? Both players need the same saved pairing. If either cleared their saves, use a new invite.';
+  },30000);
+};
 function makeNet() {
   net = createNet({
-    onOpen: () => { if (state.isHost) net.send({ t: 'setup', hostCar: state.myCar, look:look(), track: state.trackId, laps: state.laps, mode: state.gameMode, note: myNote() }); },
+    matchRole:host=>{state.isHost=host},
+    onOpen: () => {
+      if(!state.isHost)return;
+      pairRegion=bridge.multiplayer.region||null;
+      net.send({ t: 'setup', hostCar: state.myCar, pair:pairing, region:pairRegion, look:look(), track: state.trackId, laps: state.laps, mode: state.gameMode, note: myNote() }); },
     onMessage: handleMessage,
     onClose: (reason) => {
       if (state.mode === 'menu') return;
@@ -392,6 +447,7 @@ function makeNet() {
         toast(reason);
         state.kind = 'cpu-gone'; if (state.rival) { cars[state.rival.id].visible = false; state.rival.engine?.stop(); state.rival = null; }
         $('#hud-rival').textContent = 'Your sweetheart disconnected'; $('#btn-rematch').disabled = true;
+      } else if (returning) { toMenu();toast('Could not reconnect. Try again or use a new code.');
       } else if (!state.isHost) {
         net?.close(); net = null; state.mode = 'menu';
         $('#join-status').textContent = reason; show('#join');
@@ -401,6 +457,8 @@ function makeNet() {
 }
 
 async function hostRace() {
+  roomView(false);
+  pairing=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
   state.isHost = true; state.kind = 'online';
   const code = '…';
   $('#room-code').textContent = code;
@@ -429,6 +487,7 @@ function joinRace(code) {
   code = code.trim().toUpperCase();
   if(state.mode==='lobby')return;
   if (!/^[A-Z0-9]{8}$/.test(code)) { $('#join-status').textContent = 'Enter all 8 characters.'; return; }
+  returning=false;pairing=null;
   state.isHost = false; state.kind = 'online'; state.mode = 'lobby';
   $('#join-status').textContent = 'Connecting…';
   makeNet(); net.join(code);
@@ -449,11 +508,14 @@ async function handleMessage(m) {
     case 'full': toast('That date already has two people.'); toMenu(); break;
     case 'setup':
       if(state.isHost || state.mode!=='lobby' || !Object.hasOwn(TRACKS,m.track) || !Object.hasOwn(CARS,m.hostCar) || ![1,2,3,5].includes(m.laps) || !['race','together'].includes(m.mode))return;
+      if(returning && m.pair!==pairing){toMenu();toast('Pairing changed. Use a new code.');return}
+      pairing=validPair(m.pair)?m.pair:null;
+      pairRegion=typeof m.region==='string' && /^[a-z0-9_-]{1,32}$/i.test(m.region)?m.region:null;
       state.hostLook=m.look; state.myCar = other(m.hostCar); state.trackId = m.track; state.laps = m.laps; state.gameMode = m.mode || 'race'; state.partnerNote = m.note || '';
-      $('#join-status').textContent = `Connected! You're ${NAME[state.myCar]} at ${TRACKS[m.track].name}. Loading… 💗`;
+      $(returning?'#lobby-status':'#join-status').textContent = `Connected! You're ${NAME[state.myCar]} at ${TRACKS[m.track].name}. Loading… 💗`;
       await Promise.all([carsReady, loadWorld(m.track)]);
       if(net!==session)return;
-      net.send({ t: 'ready', note: myNote() });
+      net.send({ t: 'ready', canRemember:!!pairing, note: myNote() });
       break;
     case 'ready':
       if(!state.isHost || state.mode!=='lobby')return;
@@ -461,9 +523,15 @@ async function handleMessage(m) {
       $('#lobby-status').textContent = 'Your sweetheart is here! 💞';
       await Promise.all([carsReady, loadWorld(state.trackId)]);
       if(net!==session)return;
+      if(m.canRemember)rememberPair();
       net.send({ t: 'go' }); startRace('online');
       break;
-    case 'go': if(!state.isHost && (state.mode==='lobby'||state.wantRematch.me))startRace('online'); break;
+    case 'go':
+      if(!state.isHost && (state.mode==='lobby'||state.wantRematch.me)){
+        if(state.mode==='lobby')rememberPair();
+        startRace('online');
+      }
+      break;
     case 's': {
       if (!r || !r.snaps) break;
       noteOffset(m.ts);
@@ -1020,6 +1088,7 @@ if(window.lang==='es') { $('#btn-cpu').textContent='Jugar'; $('#btn-settings').t
 bridge.setGameLoadingProgress(55)
 Promise.all([carsReady,firstWorld]).then(()=>{
  const mp=bridge.multiplayer
+ pairingUI();
  document.body.classList.toggle('online',!!mp?.isSupported)
  show('#menu')
  if(mp?.isSupported && mp.launchRoomId){

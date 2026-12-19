@@ -25,6 +25,7 @@
       <p class="couple-line" id="couple-line">Mnki ♥ Swan</p>
     </div>
     <div class="panel menu-panel">
+      <button class="big hidden" id="btn-reunite" data-sfx>💞 Race together again</button>
       <div class="row">
         <button class="big" id="btn-host" data-sfx>💌 Invite your sweetheart</button>
         <button class="big alt" id="btn-join" data-sfx>💞 Join with a code</button>
@@ -95,10 +96,10 @@
 
   <section id="lobby" class="screen title-bg hidden">
     <div class="panel">
-      <h2>Your date code</h2>
+      <h2 id="room-title">Your date code</h2>
       <div class="code" id="room-code">…</div>
       <p class="sub" id="lobby-track"></p>
-      <p class="sub">Send your sweetheart this private code.</p>
+      <p class="sub" id="room-help">Send your sweetheart this private code.</p>
       <button id="btn-copy">Copy code</button>
       <p class="status" id="lobby-status">Waiting for your sweetheart…</p>
       <button class="back" data-sfx>Cancel</button>
@@ -108,6 +109,7 @@
   <section id="join" class="screen title-bg hidden">
     <div class="panel">
       <h2>Join your sweetheart</h2>
+      <p class="sub">Starting a race saves this partner for next time.</p>
       <input id="join-code" maxlength="8" placeholder="CODE" autocomplete="off" spellcheck="false">
       <button class="big" id="btn-join-go" data-sfx>Join</button>
       <p class="status" id="join-status"></p>
@@ -143,6 +145,7 @@
         <div class="seg" id="set-camera"><button data-v="chase">Chase</button><button data-v="close">Close</button></div>
       </div>
       <label class="setting"><span>Show FPS &amp; ping</span><input type="checkbox" id="set-fps"></label>
+      <div class="setting hidden" id="saved-pair"><span>Saved partner</span><button id="forget-pair">Forget partner</button></div>
       <details class="help-box">
         <summary>How to play</summary>
         <p><b>W / ↑</b> go · <b>S / ↓</b> brake · <b>A D / ← →</b> steer · Hold <b>V</b> to look back · <b>Space</b> drift (hold through a corner, let go for a mini-turbo)<br>
