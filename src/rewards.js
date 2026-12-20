@@ -1,3 +1,4 @@
+import {intermission} from './intermission.js'
 import {paginate} from './pages.js'
 import {setupAlbum} from './album.js'
 import {journalKey} from './journal.js'
@@ -194,7 +195,6 @@ async function buy(id){
 }
 function reward(placement,grant){
   if(pending || !ad.isRewardedSupported)return
-  if(!shop.open&&lastRace)lastRace.offered=true
   const panel=shop.open?shop:$('#results')
   trackEvent('bonus_requested',{placement});pending={placement,grant,panel,out:shop.open?status:$('#payout')}
   panel.inert=true
@@ -236,6 +236,7 @@ export function finishDate(stats){
     p.records[stats.track]=Math.max(p.records[stats.track]||0,stats.love)
   }
   const oldLevel=level(p),locked=Object.keys(TRACKS).filter(id=>!canTravel(id))
+  breaks.completed()
   lastRace=complete(p,stats,today())
   trackEvent('race_completed',{track:stats.track,online:stats.online,together:stats.together,hearts:stats.hearts})
   save()
@@ -256,24 +257,12 @@ export function finishDate(stats){
     $('#payout').textContent='Gift opened! +'+gift+' ♥ · '+p.wallet+' banked'
   })
 }
-// Keep the next countdown stopped until the SDK reports a terminal state.
-let resumeAfterAd
-function endInterstitial(state){
-  if(!resumeAfterAd||!['closed','failed'].includes(state))return
-  const next=resumeAfterAd
-  resumeAfterAd=null
-  $('#results').inert=false
-  next()
-}
-ad.on(bridge.EVENT_NAME.INTERSTITIAL_STATE_CHANGED,endInterstitial)
-export function betweenRaces(next){
-  if(pending||resumeAfterAd)return
-  if(!paidReady||noAds||lastRace?.offered||lastRace?.doubled||!ad.isInterstitialSupported)return next()
-  resumeAfterAd=next
-  $('#results').inert=true
-  try{ad.showInterstitial('level_completed')?.catch?.(()=>endInterstitial('failed'))}
-  catch{endInterstitial('failed')}
-}
+const breaks=intermission(ad,bridge.EVENT_NAME.INTERSTITIAL_STATE_CHANGED,trackEvent,active=>{
+  window.raceAd=active
+  for(const el of document.querySelectorAll('.screen,#hud'))el.inert=active
+  window.dispatchEvent(new Event('racead'))
+})
+export const betweenRaces=()=>breaks.next(paidReady&&!noAds&&!pending)
 
 export const duoScores=()=>Object.entries(p.records).sort((a,b)=>b[1]-a[1])
 export function clearDuo(){delete p.home;p.records={};save()}

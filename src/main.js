@@ -334,7 +334,7 @@ function toMenu() {
 document.querySelectorAll('.back').forEach((b) => b.addEventListener('click', () => {
   if (current === '#tracks') show('#modes'); else if (current === '#modes') show('#select'); else toMenu();
 }));
-$('#btn-menu').addEventListener('click', () => {if(state.kind==='cpu')betweenRaces(toMenu);else toMenu()});
+$('#btn-menu').addEventListener('click', toMenu);
 
 // Title → car → mode → track.
 let purpose = 'host';
@@ -413,7 +413,7 @@ async function chooseTrack(id) {
   state.trackId = id;
   if (purpose === 'host') { hostRace(); return; }
   loader(`Off to ${TRACKS[id].name}…`);
-  await Promise.all([carsReady, loadWorld(id)]);
+  await Promise.all([carsReady, loadWorld(id),betweenRaces()]);
   startRace('cpu');
 }
 
@@ -820,7 +820,9 @@ function makeNet() {
       const setup=()=>{
       if(!state.isHost)return;
       pairRegion=bridge.multiplayer.region||null;
-      net.send({ t: 'setup', stage, listed:publicRace, hostCar: state.myCar, pair:pairing, region:pairRegion, look:look(), track: state.trackId, laps: state.laps, mode: state.gameMode, note: publicRace?'':myNote() })
+      const live=state.kind==='cpu'
+      net.breakReady=live?null:betweenRaces()
+      net.send({ t: 'setup', live, stage, listed:publicRace, hostCar: state.myCar, pair:pairing, region:pairRegion, look:look(), track: state.trackId, laps: state.laps, mode: state.gameMode, note: publicRace?'':myNote() })
       }
       if(net===idle||publicRace)requestRace(name,setup)
       else setup()
@@ -993,7 +995,7 @@ async function handleMessage(m) {
       pairRegion=typeof m.region==='string' && /^[a-z0-9_-]{1,32}$/i.test(m.region)?m.region:null;
       stage=Number.isInteger(m.stage)&&stops[m.stage]?.[0]===m.track?m.stage:-1;state.hostLook=m.look; state.myCar = other(m.hostCar); state.trackId = m.track; state.laps = m.laps; state.gameMode = m.mode || 'race'; state.partnerNote = publicRace?'':m.note || '';
       $(returning?'#lobby-status':'#join-status').textContent = `Connected! You're ${NAME[state.myCar]} at ${TRACKS[m.track].name}. Loading… 💗`;
-      await Promise.all([carsReady, loadWorld(m.track)]);
+      await Promise.all([carsReady, loadWorld(m.track),m.live?null:betweenRaces()]);
       if(net!==session)return;
       net.send({ t: 'ready', canRemember:!!pairing,garden:returning&&pairing&&pairing===savedPair?.id?home():null, note: publicRace?'':myNote() });
       break;
@@ -1001,8 +1003,8 @@ async function handleMessage(m) {
       if(!state.isHost || state.mode!=='lobby')return;
       state.partnerNote = publicRace?'':m.note || '';
       $('#lobby-status').textContent = 'Your sweetheart is here! 💞';
-      await Promise.all([carsReady, loadWorld(state.trackId)]);
-      if(net!==session)return;
+      await Promise.all([carsReady, loadWorld(state.trackId),session.breakReady]);
+      if(net!==session||state.mode!=='lobby')return;
       if(m.canRemember){rememberPair();if(returning&&pairing)mergeHome(m.garden)}
       state.round=crypto.getRandomValues(new Uint32Array(1))[0];net.send({ t: 'go',round:state.round,garden:pairing&&pairing===savedPair?.id?home():null }); startRace('online');
       break;
@@ -1522,13 +1524,16 @@ function amAhead() {
 
 $('#btn-memory').onclick=()=>card(state,loveScore(),TRACKS[state.trackId].name,fmtTime(state.finishTime))
 
-$('#btn-rematch').addEventListener('click', () => {
-  if (state.kind !== 'online') { return betweenRaces(()=>startRace('cpu')); }
-  if(state.wantRematch.me)return
+$('#btn-rematch').addEventListener('click', async () => {
+  if(state.wantRematch.me||window.raceAd)return
+  const session=net,kind=state.kind
+  await betweenRaces()
+  if(state.mode!=='finale'||session!==net||kind!==state.kind)return
+  if(kind!=='online')return startRace('cpu')
   $('#show-party').disabled=false;$('#see-progress').disabled=true;$('#double').disabled=true;$('#next-place').disabled=true;state.wantRematch.me = true; net?.send({ t: 'rematch',round:state.round });
   if (state.wantRematch.them) beginRematch(); else $('#result-status').textContent = 'Waiting for your sweetheart… 💗';
 });
-$('#btn-change-track').addEventListener('click', () => betweenRaces(()=>{ purpose = 'cpu'; stopEngines(); endFinale(); state.mode = 'menu'; if(winter){preview=(stage+1)%stops.length;launchSnow('solo')}else showTracks(); }));
+$('#btn-change-track').addEventListener('click', () => { purpose = 'cpu'; stopEngines(); endFinale(); state.mode = 'menu'; if(winter){preview=(stage+1)%stops.length;launchSnow('solo')}else showTracks(); });
 function beginRematch() {
   if (!state.isHost) return;
   if(state.mode!=='finale'||!net)return
@@ -1656,7 +1661,7 @@ const perf = { t: 0, n: 0 };
 let last = performance.now(), sendTimer = 0, pingTimer = 0, hudTimer = 0, frames = 0, fpsTime = 0;
 renderer.setAnimationLoop((now) => {
   sampleFrames(now,state.mode==='racing'&&!state.paused&&!current&&!document.hidden&&!window.hostPaused&&document.hasFocus())
-  if(document.hidden || window.hostPaused) return;
+  if(document.hidden || window.hostPaused || window.raceAd) return;
   if(current && $(current).classList.contains("title-bg")) {last=now;return}
   const rawDt = (now - last) / 1000; last = now;
   const dt = Math.min(rawDt, 0.05);

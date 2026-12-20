@@ -136,13 +136,14 @@ export function honk(volume = 0.35) {
   }
 }
 function syncAudio(){
- const paused=menuPaused||window.hostPaused||document.hidden
+ const paused=window.raceAd||menuPaused||window.hostPaused||document.hidden
  music.muted=!window.hostAudio||paused
  if(paused)music.pause()
  else if(ctx&&musicName&&music.src&&music.paused)music.play().catch(()=>{})
  if(master) master.gain.value=music.muted?0:1
 }
 window.addEventListener('hostchange',syncAudio)
+window.addEventListener('racead',syncAudio)
 
 // A plucked question and answer. Both voices come together at the finish.
 const melodies={
