@@ -1,0 +1,15 @@
+#menu .menu-panel #winter{background:linear-gradient(#19b296,#04605c);border:3px solid #fff8c5;color:white;box-shadow:0 4px #043e45,0 0 0 2px #ca6928;font-size:clamp(16px,2.4vw,28px);padding:7px 20px;text-shadow:0 2px #044943}
+#winter small{font-size:.68em;color:#ffe68b;margin-left:7px}
+#snow-box{margin:auto;padding:18px 14px;border:3px solid #ffe4ae;color:#fff9e1;background:radial-gradient(ellipse at top,#227471,#113650 67%);border-radius:26px;width:min(400px,94vw);box-sizing:border-box;text-align:center;font:700 17px/1.28 system-ui;box-shadow:0 12px 42px #16193680}
+#snow-box::backdrop{background:#0a1435b3}
+#snow-box h2{margin:0 0 12px;color:#ffdd88;font-size:clamp(19px,5vw,28px)}
+#snow-box button{padding:8px 14px;font:800 16px system-ui;color:#76243b;border-radius:20px;background:#fff4d6;min-height:40px;margin:3px}
+#snow-box #snow-close{position:absolute;right:6px;top:5px;min-height:36px;padding:3px 11px;font-size:22px}
+.snow-row{display:flex;align-items:center;justify-content:center;gap:5px;margin-bottom:8px}
+#snow-art{width:65%;border-radius:13px;overflow:hidden}
+#snow-art svg{width:100%;display:block}
+#snow-best,#snow-how{font-size:13px;color:#a9f4ed}
+#snow-box p{font-size:14px;margin:12px 0}
+#snow-box #snow-solo{background:linear-gradient(#ff7862,#cb1647);color:white;width:78%;font-size:19px}
+#hud.winter #hud-pos{font-size:17px}
+@media(max-height:510px){#snow-box{width:min(95vw,630px);padding:12px}#snow-box .snow-row{float:left;width:46%;margin-top:28px}#snow-box p{margin:4px 0;font-size:12px}#snow-box #snow-solo{width:42%}#snow-box button{font-size:13px;padding:5px 8px;min-height:34px}#snow-box h2{font-size:20px;margin-bottom:4px}#snow-how{display:none}#menu .menu-panel #winter{font-size:14px;padding:4px 18px}}

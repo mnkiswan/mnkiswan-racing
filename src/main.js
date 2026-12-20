@@ -1,3 +1,5 @@
+import {stops,snowRun} from './christmas.js'
+import './winter.css'
 import {conversation} from './patter.js'
 import {poster} from './posters.js'
 import {paginate} from './pages.js'
@@ -233,7 +235,54 @@ function loader(text) { $('#loader-text').textContent = text; show('#loader'); }
 document.addEventListener('click', (e) => { if (e.target.closest('[data-sfx]')) sfx('click', { volume: 0.6 }); });
 
 function endFinale() { state.partyLeft=0; finale?.dispose(); finale = null; }
+let stage=-1,preview=0,winter=null,partnerPoints=0
+const snowKey='mnkiswan-snow-v1'
+let winterBests={}
+try{winterBests=JSON.parse(window.saves.getItem(snowKey))||{}}catch{}
+function chooseSnow(step){
+  preview=(preview+step+stops.length)%stops.length
+  const [track,name,icon]=stops[preview]
+  $('#snow-art').innerHTML=poster(track)
+  $('#snow-level').textContent=icon+' '+name
+  $('#snow-best').textContent=(preview+1)+' / 5 · Best '+(winterBests[track]||0)+' pts · Target '+(500+preview*150)
+}
+$('#winter').onclick=()=>{
+  chooseSnow(0)
+  $('#snow-multi').hidden=$('#snow-how').hidden=!bridge.multiplayer?.isSupported
+  $('#snow-box').showModal()
+}
+$('#snow-close').onclick=()=>$('#snow-box').close()
+$('#snow-prev').onclick=()=>chooseSnow(-1)
+$('#snow-next').onclick=()=>chooseSnow(1)
+function launchSnow(mode){
+  $('#snow-box').close()
+  stage=preview
+  purpose=mode==='solo'?'cpu':'host'
+  Object.assign(state,{myCar:'mnki',trackId:stops[stage][0],laps:3,gameMode:mode==='team'?'together':'race'})
+  chooseTrack(state.trackId)
+}
+$('#snow-solo').onclick=()=>launchSnow('solo')
+$('#snow-pair').onclick=()=>launchSnow('team')
+$('#snow-duel').onclick=()=>launchSnow('duel')
+function smash(now,radius){
+  const {count,chain}=winter.smash(cars[state.myCar].position,now,state.me.laps.lap,radius)
+  if(!count)return
+  const run=winter.run
+  sfx(chain?'levelup':'pop',{rate:1+.08*run.combo,volume:.65})
+  if(run.combo===5&&run.points>=run.nextRainbow){
+    run.nextRainbow=run.points+650
+    state.me.driving.boost(2)
+    for(let i=0;i<6;i++)itemFx.burst(cars[state.myCar].position.clone().setY(cars[state.myCar].position.y+1+i*.32),[0xff4545,0xff9333,0xffdf29,0x40e0a0,0x529aff,0xcb55ff][i])
+    banner('🌈 Rainbow smash! ×5',1050)
+  }else if(chain){
+    state.me.driving.boost(.85)
+    banner('🎁 Chain reaction! ×'+run.combo,850)
+  }
+  if(state.kind==='online')net?.send({t:'snow',round:state.round,points:run.points})
+}
 function toMenu() {
+  stage=-1;winter?.dispose();winter=null
+
   particles.clear()
   input.reset();
   net?.close(); net = null;
@@ -250,7 +299,7 @@ $('#btn-menu').addEventListener('click', () => {if(state.kind==='cpu')betweenRac
 
 // Title → car → mode → track.
 let purpose = 'host';
-const startSelect = (p, sub) => { purpose = p;
+const startSelect = (p, sub) => { stage=-1;purpose = p;
   $('#solo-intro').hidden=p!=='cpu'
   $('#driver-name').value=stats().name||''
   const [,n,label]=mission(Math.floor(Date.now()/86400000))
@@ -371,7 +420,7 @@ function pause() {
   if (!['countdown', 'racing'].includes(state.mode) || current !== null) return;
   state.paused = state.kind !== 'online';
   state.pausedAt = performance.now();
-  $('#switch').classList.toggle('hidden',state.kind!=='cpu')
+  $('#switch').classList.toggle('hidden',!!winter||state.kind!=='cpu')
   $('#pause-note').textContent = state.kind === 'online' ? 'The date keeps going for your sweetheart!' : '';
   $('#btn-restart').classList.toggle('hidden', state.kind === 'online');
   input.reset();
@@ -476,7 +525,7 @@ function pairingUI(){
 function rememberPair(){
   if(!validPair(pairing))return;
   if(savedPair?.id!==pairing)clearDuo()
-  savedPair={id:pairing,region:pairRegion,car:state.myCar,track:state.trackId,laps:state.laps,mode:state.gameMode};
+  savedPair={id:pairing,region:pairRegion,car:state.myCar,track:state.trackId,laps:state.laps,mode:state.gameMode,stage};
   pairingUI();
   window.saves.setItem(pairKey,JSON.stringify(savedPair)).catch(()=>toast('Could not save your partner on this device.'));
 }
@@ -490,7 +539,7 @@ $('#forget-pair').onclick=async()=>{
 };
 let publicRace=false,scanId=0
 const nickname=s=>typeof s==='string'?s.replace(/[^\p{L}\p{M}\p{N} _-]/gu,'').trim().slice(0,18):''
-$('#named').onclick=()=>{
+$('#named').onclick=()=>{stage=-1;
   $('#public-track').replaceChildren(...TRACK_IDS.filter(id=>canTravel(id)).map(id=>new Option(TRACKS[id].name,id)))
   $('#name-box').showModal()
   $('#nickname').focus()
@@ -553,7 +602,7 @@ function roomView(repeat){
 }
 $('#btn-reunite').onclick=async()=>{
   if(!savedPair || state.mode!=='menu')return;
-  roomView(true);
+  roomView(true);stage=savedPair.stage??-1;
   pairing=savedPair.id;pairRegion=savedPair.region;
   Object.assign(state,{isHost:false,kind:'online',mode:'lobby',myCar:savedPair.car,trackId:savedPair.track,laps:savedPair.laps,gameMode:savedPair.mode});
   $('#lobby-track').textContent=TRACKS[state.trackId].name+' · '+modeName(state.gameMode);
@@ -573,7 +622,7 @@ function makeNet() {
     onOpen: () => {
       if(!state.isHost)return;
       pairRegion=bridge.multiplayer.region||null;
-      net.send({ t: 'setup', listed:publicRace, hostCar: state.myCar, pair:pairing, region:pairRegion, look:look(), track: state.trackId, laps: state.laps, mode: state.gameMode, note: publicRace?'':myNote() }); },
+      net.send({ t: 'setup', stage, listed:publicRace, hostCar: state.myCar, pair:pairing, region:pairRegion, look:look(), track: state.trackId, laps: state.laps, mode: state.gameMode, note: publicRace?'':myNote() }); },
     onMessage: handleMessage,
     onClose: (reason) => {
       if (state.mode === 'menu') return;
@@ -620,6 +669,7 @@ async function hostRace(name) {
   const code = '…';
   $('#room-code').textContent = code;
   $('#lobby-track').textContent = `${modeName(state.gameMode)} · ${TRACKS[state.trackId].name} · ${state.laps} lap${state.laps > 1 ? 's' : ''}`;
+  if(stage>=0)$('#lobby-track').textContent=stops[stage][1]+(state.gameMode==='race'?' · Smash duel':' · Team up')
   $('#lobby-status').textContent = 'Opening the room…';
   show('#lobby'); state.mode = 'lobby';
   loadWorld(state.trackId);
@@ -692,7 +742,7 @@ async function handleMessage(m) {
       publicRace=publicRace||m.listed===true
       pairing=!publicRace&&validPair(m.pair)?m.pair:null;
       pairRegion=typeof m.region==='string' && /^[a-z0-9_-]{1,32}$/i.test(m.region)?m.region:null;
-      state.hostLook=m.look; state.myCar = other(m.hostCar); state.trackId = m.track; state.laps = m.laps; state.gameMode = m.mode || 'race'; state.partnerNote = publicRace?'':m.note || '';
+      stage=Number.isInteger(m.stage)&&stops[m.stage]?.[0]===m.track?m.stage:-1;state.hostLook=m.look; state.myCar = other(m.hostCar); state.trackId = m.track; state.laps = m.laps; state.gameMode = m.mode || 'race'; state.partnerNote = publicRace?'':m.note || '';
       $(returning?'#lobby-status':'#join-status').textContent = `Connected! You're ${NAME[state.myCar]} at ${TRACKS[m.track].name}. Loading… 💗`;
       await Promise.all([carsReady, loadWorld(m.track)]);
       if(net!==session)return;
@@ -728,6 +778,12 @@ async function handleMessage(m) {
     }
     case 'ping': net.send({ t: 'pong', ts: m.ts }); break;
     case 'pong': clock.rtt = performance.now() - m.ts; break;
+    case 'snow':
+      if(winter&&m.round===state.round&&Number.isInteger(m.points)&&m.points>=0&&m.points<100000){
+        partnerPoints=Math.max(partnerPoints,m.points)
+        if(state.finishTime!==null)updateResults()
+      }
+      break
     case 'still-racing':
       if(m.round===state.round&&state.finishTime!==null&&r&&!r.stopped&&r.finishTime===null){
         state.ack=true
@@ -736,6 +792,7 @@ async function handleMessage(m) {
       break
     case 'finish': {
       if(!r||m.round!==state.round||!['racing','countdown','done','finale'].includes(state.mode)||!Number.isFinite(m.time)||m.time<=0)return
+      if(winter&&Number.isInteger(m.snow)&&m.snow>=0&&m.snow<100000)partnerPoints=m.snow
       if(m.crossed===false&&state.finishTime===null)return
       if(Number.isInteger(m.hearts)&&m.hearts>=0&&m.hearts<10000)state.partnerHearts=m.hearts
       if(Number.isFinite(m.love))state.partnerLove=Math.min(100,Math.max(0,m.love))
@@ -806,6 +863,7 @@ function sendEmote(i) {
 function setItem(k) {
   state.me.item = k;
   $('#item-slot').classList.toggle('hidden', !k);
+  if(k&&winter){$('#item-icon').textContent='💋';return}
   if (k) { $('#item-icon').textContent = ITEMS[k].icon; banner(`${ITEMS[k].icon} ${ITEMS[k].name}!`, 1000); }
 }
 function flyingKiss(incoming){
@@ -879,6 +937,11 @@ function useItem() {
   const me = state.me, k = me?.item; if (!k || state.mode !== 'racing') return;
   const car = cars[state.myCar], r = state.rival, rc = r ? cars[r.id] : null;
   setItem(null);
+  if(winter){
+    smash(performance.now(),26)
+    me.driving.boost(1.4);itemFx.burst(car.position.clone().setY(car.position.y+2),0xff306a)
+    duet('kiss');banner('💋 Kiss blast!',800);return
+  }
   if(state.gameMode!=='race'||k==='broken')return gift(k,false)
   if (k === 'cupid') { me.driving.boost(2.2); sfx('coin', { volume: 0.7, rate: 1.4 }); }
   if (k === 'hug') {
@@ -934,6 +997,12 @@ $('#end-now').onclick=()=>{
   if(state.second&&state.mode==='racing')finish(performance.now(),true)
 }
 function startRace(kind) {
+  winter?.dispose()
+  winter=stage>=0?snowRun(scene,world.track,stage,particles):null
+  partnerPoints=0
+  if(winter)winter.run.nextRainbow=150
+  $('#btn-rematch').textContent=winter?'Smash again':'Race again'
+
   state.ack=state.second=false;state.lastCount=0;state.talkAt=state.passAt=state.heartAt=undefined
   $('#choice').hidden=$('#banter').hidden=true
   $('#choice').classList.remove('small')
@@ -952,6 +1021,7 @@ function startRace(kind) {
   state.trim=(kind==='online'&&!state.isHost?state.hostLook:look())||'classic';
   Object.values(cars).forEach(car=>dress(car,state.trim));
   stopEngines(); endFinale(); itemFx.clear();
+  $('#hud').classList.toggle('winter',!!winter)
   state.kind = kind; state.paused = false;
   const track = world.track, colliders = world.scenery.colliders, together = state.gameMode !== 'race';
   const mySlot = kind === 'online' ? (state.isHost ? 0 : 1) : 0;
@@ -995,11 +1065,12 @@ function startRace(kind) {
   state.mode = 'countdown'; state.lastBeep = 4;
   $('#see-progress').disabled=false;$('#btn-rematch').disabled = false; $('#result-status').textContent = '';
   const next=$('#next-place')
-  next.classList.toggle('hidden',kind!=='online'||!state.isHost)
+  next.classList.toggle('hidden',!!winter||kind!=='online'||!state.isHost)
   next.disabled=false
   next.replaceChildren(...TRACK_IDS.filter(id=>canTravel(id)||id===state.trackId).map(id=>new Option('Next · '+TRACKS[id].name,id)))
   next.value=state.trackId
   $('#btn-change-track').classList.toggle('hidden', kind === 'online');
+  $('#btn-change-track').textContent=winter?'Next stop':'Track'
   const def = TRACKS[state.trackId];
   if (together) playMusic('ice-cream-date', 'ice-cream-date-intro'); else playMusic(def.music);
   if (storyInfo().anniversary) setTimeout(() => banner('Happy anniversary! 🎉💞', 2500), 2200);
@@ -1028,7 +1099,7 @@ function onLap(me, now) {
 }
 
 function finishPacket(reply){
-  return {t:'finish',second:state.second,round:state.round,time:state.finishTime,hearts:state.hearts,love:state.love,reply,crossed:!state.stopped,distance:100*state.me.laps.progress()/state.laps}
+  return {t:'finish',snow:winter?.run.points??0,second:state.second,round:state.round,time:state.finishTime,hearts:state.hearts,love:state.love,reply,crossed:!state.stopped,distance:100*state.me.laps.progress()/state.laps}
 }
 function finish(now,stopped=false) {
   if(state.finishTime!==null)return
@@ -1037,7 +1108,14 @@ function finish(now,stopped=false) {
   $('#choice').hidden=$('#banter').hidden=true
   state.paused=false
   input.reset()
-  addHearts(state.hearts);
+  if(winter){
+    const score=winter.run.points
+    state.snowBonus=Math.min(45,Math.floor(score/100))+(score>=500+stage*150?10:0)
+    state.hearts+=state.snowBonus
+    winterBests[state.trackId]=Math.max(score,winterBests[state.trackId]||0)
+    window.saves.setItem(snowKey,JSON.stringify(winterBests)).catch(()=>{})
+  }
+  addHearts(state.hearts-(winter?state.snowBonus:0));
   finishDate({laps:stopped?state.me.laps.lap:state.laps,paired:!!pairing&&pairing===savedPair?.id&&state.kind==='online',hearts:state.hearts,together:state.gameMode !== 'race',online:state.kind!=='cpu',
     rainbows:state.rainbows,hands:state.heldHands,trail:state.usedTrail,flirt:state.flirted,love:loveScore(),
     anniversary:storyInfo().anniversary,track:state.trackId});
@@ -1052,7 +1130,7 @@ function finish(now,stopped=false) {
   }
   if(state.kind==='online'&&current!==null)show(null)
   const together = state.gameMode !== 'race', won = amAhead();
-  if(state.kind==='cpu'){
+  if(state.kind==='cpu'&&!winter){
     const run=state.cup=logRun(state,!together&&won)
     const [key,n]=mission(state.cupDay)
     const note=state.driver+' · +'+run.score+' pts'+(run.record?' · Best run!':'')+(state[key]>=n?' · +100 goal included':'')
@@ -1061,7 +1139,7 @@ function finish(now,stopped=false) {
     submitCup(run.score).then(msg=>{if(state.cup===run)box.textContent=note+' • '+msg})
   }
   sfx(together || won ? 'fanfare' : 'duel_win', { volume: 0.8 });
-  banner(together ? 'What a lovely date! 💞' : won ? `${NAME[state.myCar]} wins! 🏆` : 'Finished! 💗', 2200);
+  banner(winter?'🎄 '+winter.run.points+' points!':together ? 'What a lovely date! 💞' : won ? `${NAME[state.myCar]} wins! 🏆` : 'Finished! 💗', 2200);
   updateResults();
   const race=state.me;setTimeout(()=>{if(state.me===race&&state.mode==='done')startFinale()},650)
 }
@@ -1075,7 +1153,7 @@ async function startFinale() {
     r.finishTime = Math.max(state.finishTime + 100, state.finishTime / prog * state.laps); r.estimated = true;
   }
   state.mode = 'finale';$('#hud').classList.add('hidden')
-  stopEngines(); setItem(null); emotes.clear(); itemFx.clear();
+  winter?.dispose();stopEngines(); setItem(null); emotes.clear(); itemFx.clear();
   playMusic('next-to-you'); duet('finish');
   finale = await createFinale(scene, world, cars, ambience, dance(), state.trim);
   updateResults();
@@ -1144,6 +1222,13 @@ function updateResults() {
   }
   if(state.kisses||state.bumps||state.handTime>=1)lines.push('<div>💋 '+state.kisses+' kisses · '+state.bumps+' bumps · '+state.handTime.toFixed(1)+'s hand in hand</div>')
   const s = storyInfo(); if (s.anniversary) lines.push('<div class="score">Happy anniversary! 🎉</div>');
+  if(winter){
+    const {points,broken,best}=winter.run
+    const solo=state.kind==='cpu',team=state.gameMode==='together'
+    title=solo?(points>=500+stage*150?'Target smashed!':'Christmas Chaos'):team?'Team Chaos!':!r?.finishTime&&!r?.stopped?'Duel in progress':points===partnerPoints?'A tie!':(points>partnerPoints?me:NAME[r.id])+' wins!'
+    $('#summary-line').textContent=(team?points+partnerPoints+' team':solo?points:points+' vs '+partnerPoints)+' pts · +'+state.snowBonus+' bonus ♥'
+    lines.splice(0,lines.length,broken+' smashed · Best combo ×'+best,'<div>'+points+' pts · Best '+winterBests[state.trackId]+'</div>')
+  }
   $('#result-title').textContent = title;
   $('#result-lines').innerHTML = lines.join('');
 }
@@ -1167,7 +1252,7 @@ $('#btn-rematch').addEventListener('click', () => {
   $('#show-party').disabled=false;$('#see-progress').disabled=true;$('#double').disabled=true;$('#next-place').disabled=true;state.wantRematch.me = true; net?.send({ t: 'rematch',round:state.round });
   if (state.wantRematch.them) beginRematch(); else $('#result-status').textContent = 'Waiting for your sweetheart… 💗';
 });
-$('#btn-change-track').addEventListener('click', () => betweenRaces(()=>{ purpose = 'cpu'; stopEngines(); endFinale(); state.mode = 'menu'; showTracks(); }));
+$('#btn-change-track').addEventListener('click', () => betweenRaces(()=>{ purpose = 'cpu'; stopEngines(); endFinale(); state.mode = 'menu'; if(winter){preview=(stage+1)%stops.length;launchSnow('solo')}else showTracks(); }));
 function beginRematch() {
   if (!state.isHost) return;
   if(state.mode!=='finale'||!net)return
@@ -1341,7 +1426,7 @@ function raceFrame(now, dt) {
   if (state.mode === 'countdown') {
     const n = Math.ceil(left / 1000);
     if (n < state.lastBeep && n >= 1 && n <= 3) { beep(520, 0.15); state.lastBeep = n; }
-    if (left <= 0) { state.mode = 'racing'; if(together){setItem(state.myCar==='mnki'?'smooch':'roses');banner(touchUI?'🎁 Tap your gift to share it':'🎁 Press E to share your gift',1800)}else if(state.rival)setItem(state.myCar==='mnki'?'kiss':'petals'); beep(1040, 0.35, 0.3); }
+    if (left <= 0) { state.mode = 'racing'; if(winter){setItem('kiss');banner('Smash the presents! 🎁',1400)}else if(together){setItem(state.myCar==='mnki'?'smooch':'roses');banner(touchUI?'🎁 Tap your gift to share it':'🎁 Press E to share your gift',1800)}else if(state.rival)setItem(state.myCar==='mnki'?'kiss':'petals'); beep(1040, 0.35, 0.3); }
   }
   const cdText = left > 0 && left < 3000 ? String(Math.ceil(left / 1000)) : left <= 0 && left > -900 ? (together ? 'GO! 💞' : 'GO!') : '';
   const cd = $('#countdown');
@@ -1371,6 +1456,7 @@ function raceFrame(now, dt) {
   }
   // Hearts and love boxes.
   if (state.mode === 'racing') {
+    if(winter){winter.tick(dt);smash(now,out.boosting?5.1:2.85)}
     const got = collect.check(myCar.position);
     for (const i of got.hearts) {
       collect.takeHeart(i); state.hearts++; if (together) state.love = Math.min(100, state.love + 1.5);
@@ -1523,7 +1609,12 @@ function raceFrame(now, dt) {
   if (hudTimer > 1 / 15) {
     hudTimer = 0;
     const elapsed = state.mode === 'countdown' ? 0 : (state.finishTime ?? now - state.startAt);
-    if(state.kind==='cpu'){
+    if(winter){
+      const run=winter.run
+      hudText('#cup-hud',run.points+' pts · ×'+(now-run.last<3500?run.combo:1))
+      $('#hud-pos').classList.remove('hidden')
+      hudText('#hud-pos',state.kind==='cpu'?'🎄 '+run.broken:state.gameMode==='race'?'vs '+partnerPoints:'♥ '+(run.points+partnerPoints))
+    }else if(state.kind==='cpu'){
       const [key,n,label]=mission(state.cupDay)
       const done=state[key]>=n
       $('#cup-hud').classList.toggle('achieved',done)
@@ -1538,7 +1629,7 @@ function raceFrame(now, dt) {
     hudText('#hud-speed',Math.round(kmh)); hudText('#hud-speed-mini',Math.round(kmh));
     $('#needle').style.transform = `rotate(${-120 + Math.min(kmh / 170, 1) * 240}deg)`;
     $('#gauge-arc').style.strokeDashoffset = String(251 - Math.min(kmh / 170, 1) * 188);
-    if (!together) hudText('#hud-pos',amAhead() ? '1st' : '2nd');
+    if (!together&&!winter) hudText('#hud-pos',amAhead() ? '1st' : '2nd');
     if (together) {
       const score = loveScore();
       $('#love-fill').style.width = `${score}%`; hudText('#love-text',`💞 ${score}%`); hudText('#love-bonus',state.loveBonus || '');

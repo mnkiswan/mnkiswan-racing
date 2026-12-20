@@ -24,8 +24,9 @@
       <h1 class="logo">MNKISWAN <span>a love race</span></h1>
       <p class="couple-line" id="couple-line">Mnki ♥ Swan</p>
     </div>
-    <div class="panel menu-panel"><span class="version">v1.11.0</span>
+    <div class="panel menu-panel"><span class="version">v1.12.0</span>
       <button id="gift-box" hidden><span>🎁</span><strong></strong></button><div id="gift-note" role="status" hidden></div>
+      <button id="winter">🎄 Christmas Chaos <small>Smash &amp; score →</small></button>
       <button id="tracker" aria-haspopup="dialog"><b id="my-level"></b><span class="progress-copy"><span id="my-next"></span><span class="steps" id="home-xp" role="img"></span></span><strong id="my-hearts"></strong><span aria-hidden="true">›</span></button>
       <button class="big hidden" id="btn-reunite" data-sfx>💞 Race together again</button>
       <div class="row">
@@ -126,6 +127,17 @@
     </div>
   </section>
 
+  <dialog id="snow-box" aria-label="Christmas Chaos">
+    <button id="snow-close" aria-label="Close">×</button>
+    <h2>Christmas Chaos</h2>
+    <div class="snow-row"><button id="snow-prev" aria-label="Previous destination">‹</button><div id="snow-art"></div><button id="snow-next" aria-label="Next destination">›</button></div>
+    <strong id="snow-level"></strong>
+    <div id="snow-best"></div>
+    <p>Ram decorations. Hit 🎁 for a chain reaction.<br>Use 💋 to blast a path. Chain hits for 5×!</p>
+    <button id="snow-solo">Play solo</button>
+    <div id="snow-multi"><button id="snow-pair">Team up</button> <button id="snow-duel">Smash duel</button></div>
+    <small id="snow-how">Host a room and share the invite.</small>
+  </dialog>
   <dialog id="name-box">
     <div id="name-form">
       <h2>Host by name</h2><div class="duet-art"></div>
