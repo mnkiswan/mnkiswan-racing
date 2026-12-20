@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <script src="https://bridge.playgama.com/v2/stable/playgama-bridge.js"></script>
-<style>#btn-memory,body:not(.online) #named,body:not(.online) #btn-host,body:not(.online) #btn-join,#btn-fullscreen{display:none!important}body{user-select:none}</style>
+<style>body:not(.online) #named,body:not(.online) #btn-host,body:not(.online) #btn-join,#btn-fullscreen{display:none!important}body{user-select:none}</style>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#ff5c8a">
@@ -24,7 +24,7 @@
       <h1 class="logo">MNKISWAN <span>a love race</span></h1>
       <p class="couple-line" id="couple-line">Mnki ♥ Swan</p>
     </div>
-    <div class="panel menu-panel"><span class="version">v1.5.0</span>
+    <div class="panel menu-panel"><span class="version">v1.6.0</span>
       <button class="big hidden" id="btn-reunite" data-sfx>💞 Race together again</button>
       <div class="row">
         <button class="big" id="named">Host by name</button>
@@ -46,11 +46,12 @@
   <dialog id="dates" aria-labelledby="date-title">
     <header><h2 id="date-title">Date book</h2><strong id="balance"></strong><button id="close-dates" aria-label="Close date book">✕</button></header>
     <main>
-      <section><div class="book-art"></div><h3>Today’s date</h3><div id="rank"></div><progress id="bond" max="3"></progress><div id="bonus"></div><p id="tour"></p><div id="mission"></div>
+      <section><div class="book-art"></div><h3>Today’s date</h3><div id="rank"></div><progress id="bond" max="3"></progress><div id="bonus"></div><p id="tour"></p><div id="mission"></div><div id="rainbow-task"></div>
         <h3>Seven days of gifts</h3><div id="daily"></div><button id="claim"></button>
         <small>Visit on consecutive days. Resets at midnight UTC.</small>
       </section>
       <section><div class="kart-art"></div><h3>Kart shop</h3><small>Choose a trim and boost trail for both drivers. The host chooses for online races.</small><div id="looks"></div></section>
+      <section><h3>Our Little World</h3><div id="garden"></div><small id="memories"></small><div id="decorate"></div></section>
       <section><h3>Our passport</h3><small id="history"></small><div id="routes"></div><p id="passport"></p><div id="badges"></div></section>
       <section><h3>Gifts &amp; upgrades</h3><div id="extras"></div><small>Only hearts picked up on the track count toward rankings.</small></section>
       <section id="story"><h3>A note from Mnki &amp; Swan</h3><p>We’re a couple from India and Poland. From Tree Village to the finish line, we make little adventures you can share, even when you’re miles apart.</p><small>What made you both laugh? What should we add for your next date? Tell us in the game page comments.</small><div id="poll"></div><button id="review" hidden>Leave a review</button></section>
@@ -61,6 +62,7 @@
   <section id="select" class="screen title-bg hidden">
     <h2>Who's driving?</h2>
     <p class="sub" id="select-sub">Your sweetheart gets the other car.</p>
+    <button id="quick" class="big">🎀 Quick private date · 1 lap</button>
     <div class="cards">
       <button class="card mnki" data-car="mnki" data-sfx><img alt="" data-art="mnki-card"><span>Mnki</span></button>
       <button class="card swan" data-car="swan" data-sfx><img alt="" data-art="swan-card"><span>Swan</span></button>
@@ -72,6 +74,7 @@
   <section id="modes" class="screen title-bg hidden">
     <h2>What kind of date?</h2>
     <div class="mode-cards">
+      <button class="mode-card" data-mode="ribbon" data-sfx><div class="mode-icon">🎀</div><h3>Love Ribbon</h3><p>Turn together to fill a rainbow boost. Open gifts to help each other. Fall behind? Get a gentle speed lift.</p></button>
       <button class="mode-card" data-mode="race" data-sfx>
         <div class="mode-icon">🏁💋</div>
         <h3>Love Race</h3>
@@ -103,6 +106,7 @@
       <div class="code" id="room-code">…</div>
       <p class="sub" id="lobby-track"></p>
       <p class="sub" id="room-help">Send your sweetheart this private code.</p>
+      <textarea id="manual" hidden readonly aria-label="Copy invitation"></textarea>
       <button id="btn-copy">Copy code</button>
       <button class="hidden" id="retry-room">Retry hosting</button><p role="status" class="status" id="lobby-status">Waiting for your sweetheart…</p>
       <button class="back" data-sfx>Cancel</button>
@@ -114,7 +118,7 @@
       <h2>Host by name</h2><div class="duet-art"></div>
       <p>Anyone can tap your nickname to race. Use a nickname you’re happy to share.</p>
       <input id="nickname" required maxlength="18" autocomplete="off" enterkeyhint="go" placeholder="Your nickname" aria-label="Public nickname">
-      <select id="public-mode" aria-label="Game mode"><option value="race">Love Race</option><option value="together">Together</option></select>
+      <select id="public-mode" aria-label="Game mode"><option value="race">Love Race</option><option value="together">Together</option><option value="ribbon">Love Ribbon</option></select>
       <select id="public-track" aria-label="Track"></select>
       <button type="button" id="open-room">Open room ♥</button>
       <button type="button" id="close-name">Back</button>
@@ -191,6 +195,7 @@
     </div>
   </section>
 
+  <dialog id="souvenir"><canvas hidden width="900" height="750" id="print"></canvas><img id="snapshot" alt="Our race postcard"><small id="card-help"></small><textarea id="copy-card" readonly aria-label="Race results"></textarea><form method="dialog"><button type="button" id="send-card">Share</button><button type="button" id="challenge">Challenge another couple</button><button>Close</button></form></dialog>
   <!-- Finale overlay (results + memory) -->
   <section id="results" class="screen finale hidden">
     <div class="panel finale-panel">
@@ -198,8 +203,8 @@
       <div id="result-lines"></div>
       <div id="payout" role="status"></div><button class="hidden" id="double"></button>
       <div class="row">
-        <button class="big" id="btn-memory" data-sfx>📸 Save memory</button>
-        <button class="big alt" id="btn-rematch" data-sfx>Again!</button>
+        <button class="big" id="btn-memory" data-sfx>♥ Race card</button>
+        <button class="big alt" id="btn-rematch" data-sfx>Race again</button>
       </div>
       <div class="row">
         <select id="next-place" aria-label="Next online track"></select><button id="btn-change-track" data-sfx>Another place</button>

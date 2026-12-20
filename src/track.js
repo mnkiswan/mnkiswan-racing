@@ -97,7 +97,15 @@ export function createTrack(scene, def) {
     }
     return false;
   }
-  function animate(t) { for (const b of boostRanges) b.mat.map.offset.y = -(t * 1.6) % 1; }
+  const bridges=[]
+  if(def.id==='venice')for(const f of [.18,.68]){
+    const i=Math.floor(f*N),deck=new THREE.Mesh(new THREE.BoxGeometry(ROAD_WIDTH,.3,16),new THREE.MeshStandardMaterial({color:0xd79f79}))
+    deck.position.copy(pts[i]);deck.rotation.y=Math.atan2(tangents[i].x,tangents[i].z)
+    scene.add(deck);bridges.push({deck,i})
+  }
+  function animate(t) {
+    for(const {deck,i} of bridges)deck.rotation.x=.15*Math.sin(t*1.6+i)
+ for (const b of boostRanges) b.mat.map.offset.y = -(t * 1.6) % 1; }
 
   /** Nearest sample index to a position, searching near `hint` first for speed. */
   function nearest(pos, hint = -1) {
@@ -118,6 +126,10 @@ export function createTrack(scene, def) {
 
   /** Road surface height at a sample (interpolated toward the next one by position). */
   function roadY(index, pos) {
+    for(const {deck,i} of bridges)if(Math.abs(index-i)<9){
+      const z=(pos.x-pts[i].x)*tangents[i].x+(pos.z-pts[i].z)*tangents[i].z
+      if(Math.abs(z)<8)return Math.max(pts[index].y,deck.position.y+.15-z*Math.tan(deck.rotation.x))
+    }
     const a = pts[index], b = pts[(index + 1) % N];
     if (!pos) return a.y;
     const dx = b.x - a.x, dz = b.z - a.z, t = Math.max(0, Math.min(1, ((pos.x - a.x) * dx + (pos.z - a.z) * dz) / (dx * dx + dz * dz || 1)));
@@ -127,7 +139,7 @@ export function createTrack(scene, def) {
   // --- tunnels of lights (romantic arches of fairy lights over the road) ---
   if (def.tunnels) buildLightTunnels(scene, def.tunnels, pts, normals, tangents, N, length);
 
-  return { curve, pts, normals, tangents, slopes, N, length, nearest, startSlot, onBoost, animate, boosts: boostRanges, barriers, roadY, heightAt: null };
+  return { id:def.id, curve, pts, normals, tangents, slopes, N, length, nearest, startSlot, onBoost, animate, boosts: boostRanges, barriers, roadY, heightAt: null };
 }
 
 function buildLightTunnels(scene, tunnels, pts, normals, tangents, N, length) {
@@ -183,6 +195,10 @@ function canvasTexture(w, h, draw, repeat = true) {
 function roadTextures(base = '#4a4b52') {
   const W = 512, H = 512;
   const map = canvasTexture(W, H, (g) => {
+    if(base==='rainbow'){
+      base=g.createLinearGradient(0,0,W,0)
+      ;['#fa537f','#ffab48','#ffdc55','#1edbc2','#736cff','#da69ff'].forEach((c,i)=>base.addColorStop(i/5,c))
+    }
     g.fillStyle = base; g.fillRect(0, 0, W, H);
     for (let i = 0; i < 26000; i++) { const s = 60 + Math.random() * 80; g.fillStyle = `rgba(${s},${s},${s + 4},${0.25 + Math.random() * 0.35})`; g.fillRect(Math.random() * W, Math.random() * H, 1 + Math.random() * 2, 1 + Math.random() * 2); }
     // darker racing line / tyre wear

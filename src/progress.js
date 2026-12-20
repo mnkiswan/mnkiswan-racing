@@ -50,6 +50,7 @@ export function equip(p,id){
 export function complete(p,r,day){
   const earned=r.hearts+5, events=[]
   let bonus=0
+  if(r.rainbows>0&&p.rainbowDay!==day){p.rainbowDay=day;bonus+=10;events.push('Daily rainbow +10')}
   p.races++
   if(r.track && !p.visits.includes(r.track)){
     p.visits.push(r.track);bonus+=5;events.push('New stamp +5')
@@ -74,7 +75,7 @@ export function complete(p,r,day){
   return {earned,bonus,events}
 }
 
-export const routes={peach:[30,3],aurora:[65,5]}
+export const routes={peach:[30,3],aurora:[65,5],paris:[15,2],venice:[25,3],alps:[35,4],india:[45,5],poland:[55,6],dream:[75,7]}
 export const xp=p=>p.races+p.boosts
 export const level=p=>1+Math.floor(xp(p)/3)
 export function accessible(p,id){

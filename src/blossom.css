@@ -109,3 +109,15 @@ body.touch-ui .touch .steer .pad.down{background:#b51d44;box-shadow:inset 0 5px 
  #menu .menu-panel #btn-cpu{width:90%;font-size:16px}
  #menu .menu-panel button{font-size:14px}
 }
+#modes,#select{overflow:auto;justify-content:safe center}
+#modes>* ,#select>*{flex-shrink:0}
+#modes .mode-cards{gap:10px}
+.mode-card[data-mode=ribbon]{background:linear-gradient(140deg,#ffebba,#ffc8e4 60%,#cef8ff)}
+@media(min-width:560px){#modes .mode-card{width:min(30vw,310px);padding:clamp(8px,1.6vw,22px)}}
+#souvenir{width:min(92vw,490px);max-height:94dvh;text-align:center;background:#fff1de;color:#502140;border:4px solid white;border-radius:28px;padding:12px}
+#souvenir::backdrop{background:#240b31b8}
+#snapshot{display:block;width:100%;max-height:55dvh;object-fit:contain;border-radius:20px;user-select:auto;-webkit-touch-callout:default}
+#copy-card,#manual{width:95%;user-select:text;touch-action:auto;padding:6px;border:1px solid #efacbb;border-radius:10px}
+#souvenir button{font-size:14px;padding:8px;margin:3px}
+#quick[hidden],#manual[hidden]{display:none!important}
+#garden{background:linear-gradient(#a1e2ff,#fff1bf 65%,#90d790 66%);border-radius:18px;padding:20px 2px 6px;font-size:clamp(21px,5vw,38px);text-align:center}#decorate button{padding:6px;font-size:14px}

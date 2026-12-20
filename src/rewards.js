@@ -15,7 +15,7 @@ export function rememberRace(track,mode){
 }
 function showJournal(){
   const name=TRACKS[journal.track]?.name
-  $('#history').textContent=journal.days+(journal.days===1?' day':' days')+' visited · '+journal.opens+(journal.opens===1?' visit':' visits')+(name?' · Last drive at '+name+' ('+(journal.mode==='together'?'Together':'Love Race')+')':'')
+  $('#history').textContent=journal.days+(journal.days===1?' day':' days')+' visited · '+journal.opens+(journal.opens===1?' visit':' visits')+(name?' · Last drive at '+name+' ('+(journal.mode==='ribbon'?'Love Ribbon':journal.mode==='together'?'Together':'Love Race')+')':'')
 }
 showJournal()
 const ad=bridge.advertisement, pay=bridge.payments
@@ -33,7 +33,27 @@ function button(label,action,disabled=false){
   b.textContent=label;b.disabled=disabled;b.onclick=action
   return b
 }
+export const home=()=>p.home||{dates:0,hearts:0,album:[],decor:0}
+export function mergeHome(h){
+  if(!h||!Number.isSafeInteger(h.dates)||h.dates<0||h.dates>1e6||!Number.isSafeInteger(h.hearts)||h.hearts<0||h.hearts>1e9||!Array.isArray(h.album))return
+  const old=home()
+  if(h.dates<old.dates)return
+  p.home={dates:h.dates,hearts:h.hearts,album:h.album.slice(0,4).filter(id=>typeof id==='string'&&Object.hasOwn(TRACKS,id)),decor:old.decor|(h.decor&15)}
+  save()
+}
+export function plant(track,hearts){
+  const h=home()
+  mergeHome({...h,dates:h.dates+1,hearts:h.hearts+hearts,album:[track,...h.album].slice(0,4)})
+}
 function refresh(){
+  const h=home(),pieces=['🌹','🪑','🐈','🌳']
+  $('#garden').textContent=[0,1,-1,2,3].map(i=>i<0?'🏡':h.decor&(1<<i)?pieces[i]:'·').join(' ')
+  $('#memories').textContent=h.dates?h.dates+' dates · '+h.hearts+' ♥ together · '+h.album.map(id=>TRACKS[id].name).join(' / '):'Finish a private drive together to grow your garden. Forgetting your partner resets it.'
+  $('#decorate').replaceChildren(...pieces.map((icon,i)=>{
+    const n=[1,2,3,5][i]
+    return button(icon+(h.dates<n?' · '+n+' dates':h.decor&(1<<i)?' ✓':' Add'),()=>mergeHome({...h,decor:h.decor|(1<<i)}),h.dates<n||!!(h.decor&(1<<i)))
+  }))
+  $('#rainbow-task').textContent=p.rainbowDay===today()?'✓ Rainbow date':'Finish with a rainbow boost · +10 ♥'
   const day=today()
   $('#btn-dates').textContent='♥ '+p.wallet+' · Dates & shop'+(p.day===day?'':' 🎁')
   $('#balance').textContent=p.wallet+' ♥'
@@ -180,7 +200,7 @@ export function betweenRaces(next){
 }
 
 export const duoScores=()=>Object.entries(p.records).sort((a,b)=>b[1]-a[1])
-export function clearDuo(){p.records={};save()}
+export function clearDuo(){delete p.home;p.records={};save()}
 if(bridge.social?.isRateSupported){
   $('#review').hidden=false
   $('#review').onclick=async()=>{

@@ -4,7 +4,7 @@
 
 export const TRACKS = {
   blossom: {
-    name: 'Cherry Blossom Lane',
+    name: 'Cherry Blossom Lane · Japan',
     blurb: 'Golden afternoon under falling petals and rose arches.',
     points: [
       [0, 90], [70, 95], [125, 70], [140, 15], [115, -35], [135, -90], [95, -135],
@@ -220,4 +220,13 @@ TRACKS.peach = {
   env:{...TRACKS.beach.env,petals:0xffa78b,kerb:['#f27889','#ffefdc'],balloons:4},
   boosts:[.15,.32,.53,.77]
 }
+// Passport tour. Each new loop uses a different spline, lighting and driving rules.
+for(const [id,base,name,blurb,env,points] of [
+  ['paris','blossom','Paris at Sunset','Collect three roses for a kiss of speed.',{...TRACKS.blossom.env,skyParams:TRACKS.beach.env.skyParams,fog:0xffbcaa,ground:0x8c9667,road:'#714756'},[[0,90],[120,95],[170,30],[94,-5],[125,-91],[50,-142],[-10,-60],[-134,-98],[-165,5],[-85,25],[-106,89]]],
+  ['venice','heart','Venice by Moonlight','Ride the rising bridges beside the lagoon.',{...TRACKS.moon.env,road:'#885f59',fog:0x594479},[[0,139],[85,123],[160,60],[126,0],[155,-80],[50,-138],[-47,-130],[-150,-93],[-112,-15],[-164,90],[-99,122]]],
+  ['alps','blossom','Swiss Snowfall','Feather the steering through snowy turns.',{...TRACKS.blossom.env,ground:0xe2f4ff,patch:[0xcceaff,.4],mountainAmp:210,petals:0xffffff,road:'#8897ad',fog:0xdbecff},[[0,111],[92,125],[158,27],[22,-35],[107,-93],[39,-153],[-117,-91],[-48,12],[-163,49],[-117,132]]],
+  ['india','lanterns','India · Festival of Lights','Drive close in co-op to light up the night.',{...TRACKS.lanterns.env,skyLanterns:130,fireworks:true,kerb:['#ffab21','#ffee78'],road:'#672758'},[[0,121],[140,108],[91,21],[166,-66],[82,-157],[0,-103],[-82,-157],[-166,-66],[-91,21],[-140,108]]],
+  ['poland','lanterns','Poland · Winter Romance','Watch for ice on the long bends.',{...TRACKS.lanterns.env,ground:0xbbe8fa,petals:0xffffff,road:'#97bcdf',patch:[0xeefaff,.5],kerb:['#fe3256','#ffffff']},[[0,98],[166,105],[114,39],[165,-83],[42,-155],[18,-43],[-63,-85],[-155,-64],[-76,24],[-148,115]]],
+  ['dream','aurora','Dreamland','Catch a boost to fly above the rainbow.',{...TRACKS.aurora.env,road:'rainbow',petals:0xff91dc,fog:0x8248bd},[[0,110],[140,117],[174,15],[62,-40],[96,-140],[0,-90],[-96,-140],[-62,-40],[-174,15],[-140,117]]]
+])TRACKS[id]={...TRACKS[base],id,name,blurb,env,points,boosts:[.1,.37,.6,.86]}
 export const TRACK_IDS = Object.keys(TRACKS);

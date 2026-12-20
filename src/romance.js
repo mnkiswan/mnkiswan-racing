@@ -17,7 +17,21 @@ function heartGeometry(s) {
 // Always bright pink, whatever the lighting (no black silhouettes against the sun).
 const heartMat = () => { const m = new THREE.MeshBasicMaterial({ color: 0xff4f8b }); m.color.multiplyScalar(1.6); return m; };
 
+function rose(){
+  const flower=new THREE.Shape()
+  for(let i=0;i<=80;i++){
+    const a=i*Math.PI/40,r=.46+.12*Math.cos(a*6)
+    flower.lineTo(Math.sin(a)*r,Math.cos(a)*r)
+  }
+  return new THREE.ExtrudeGeometry(flower,{depth:.1,bevelThickness:.05,bevelSize:.05})
+}
 export const ITEMS = {
+  broken:{icon:'💔',name:'Reverse steering · 1s'},
+  smooch:{icon:'💋',name:'Kiss boost for your partner'},
+  wings:{icon:'🦋',name:'Butterfly flight'},
+  roses:{icon:'🌹',name:'Rose trail · collect the hearts'},
+  magnet:{icon:'🧲',name:'Love magnet'},
+  shield:{icon:'🫧',name:'Heart shield · 7s'},
   kiss: { icon: '💋', name: 'Blow a kiss', hint: 'A homing heart that makes your sweetheart spin' },
   petals: { icon: '🌹', name: 'Rose petals', hint: 'Drop a slippery petal patch behind you' },
   cupid: { icon: '💘', name: "Cupid's arrow", hint: 'A big burst of speed' },
@@ -41,11 +55,11 @@ export function createCollectibles(scene) {
         hearts.push({ x: p.x + n.x * lane, z: p.z + n.z * lane, y: p.y + 1.2, taken: 0, phase: Math.random() * 6 });
       }
     }
-    heartMesh = new THREE.InstancedMesh(heartGeometry(0.42), heartMat(), hearts.length);
+    heartMesh = new THREE.InstancedMesh(track.id==='paris'?rose():heartGeometry(0.42), heartMat(), hearts.length);
     heartMesh.castShadow = true; heartMesh.frustumCulled = false; group.add(heartMesh);
 
     // Love boxes: rows of three across the road (race mode only).
-    if (mode === 'race') {
+    if (mode !== 'together') {
       const body = new RoundedBoxGeometry(1.3, 1.3, 1.3, 3, 0.2);
       const bodyMat = new THREE.MeshPhysicalMaterial({ color: 0xffd1e3, roughness: 0.2, transmission: 0.0, clearcoat: 1, emissive: 0xff7fae, emissiveIntensity: 0.35 });
       const ribbonMat = new THREE.MeshStandardMaterial({ color: 0xffd34d, metalness: 0.6, roughness: 0.3, emissive: 0xffb300, emissiveIntensity: 0.3 });
@@ -295,7 +309,9 @@ export function createAmbience(scene) {
 }
 
 /** Pick a power-up; whoever is behind gets the helpful ones more often. */
-export function rollItem(ahead) {
+export function rollItem(ahead,mode='race') {
+  if(mode==='ribbon')return ['smooch','wings','roses','magnet','shield'][Math.floor(Math.random()*5)]
+  if(mode==='race'&&Math.random()<.08)return 'broken'
   const table = ahead ? [['petals', 40], ['kiss', 35], ['cupid', 15], ['hug', 10]] : [['cupid', 30], ['hug', 30], ['kiss', 30], ['petals', 10]];
   let r = Math.random() * 100;
   for (const [k, w] of table) { if ((r -= w) < 0) return k; }

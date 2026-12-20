@@ -11,6 +11,7 @@ const GRIP = 11, DRIFT_GRIP = 3.4, GRASS_GRIP = 5;
  * so the handbrake breaks grip into a drift. Holding a drift charges a mini-turbo.
  */
 export function createDriving(car, track, colliders) {
+  let reverse=0, shield=0, flight=0;
   let vx = 0, vz = 0, steer = 0, index = -1;
   let drifting = false, driftCharge = 0, boostTime = 0, stuckTime = 0, prevFwd = 0;
   let spinTime = 0, slipTime = 0, pullTime = 0, pullX = 0, pullZ = 0, slipstream = 0;
@@ -31,7 +32,8 @@ export function createDriving(car, track, colliders) {
 
     const up = enabled && input.up, down = enabled && input.down, hand = enabled && input.brake;
     const want = enabled ? (input.sampleTurn?.() ?? input.axis ?? ((input.left ? 1 : 0) - (input.right ? 1 : 0))) : 0;
-    steer += (want - steer) * Math.min(1, dt * 9);
+    reverse=Math.max(0,reverse-dt); shield=Math.max(0,shield-dt); flight=Math.max(0,flight-dt)
+    steer += ((reverse?-want:want) - steer) * (1-Math.exp(-dt*(want*steer<0?16:11)));
 
     // Boost pads.
     if (enabled && track.onBoost(index, car.position) && boostTime < 0.9) { boostTime = 1.3; out.boostStarted = true; }
@@ -63,7 +65,7 @@ export function createDriving(car, track, colliders) {
     // Velocity keeps its world direction while the nose turns; grip then bleeds off the sideways part.
     vx = fx * fwd + lx; vz = fz * fwd + lz;
     car.rotation.y += steer * STEER * turnAbility * (Math.abs(fwd) < 1 ? (down ? -1 : 1) : Math.sign(fwd)) * dt * (drifting ? 1.3 : 1);
-    const grip = slipTime > 0 ? 1.2 : drifting ? DRIFT_GRIP : onRoad ? GRIP : GRASS_GRIP;
+    const grip = slipTime > 0 ? 1.2 : drifting ? DRIFT_GRIP : onRoad ? (track.id==='alps'?6:track.id==='poland'&&index%160<85?3:GRIP) : GRASS_GRIP;
     if (slipTime > 0) { slipTime -= dt; car.rotation.y += Math.sin(slipTime * 18) * dt * 2.2; }
     if (spinTime > 0) { car.rotation.y += 11 * dt; }
     const keep = Math.exp(-grip * dt);
@@ -82,7 +84,7 @@ export function createDriving(car, track, colliders) {
         const d = Math.sqrt(d2) || 1, nx = dx / d, nz = dz / d;
         car.position.x = c.x + nx * r; car.position.z = c.z + nz * r;
         const into = vx * nx + vz * nz;
-        if (into < 0) { out.bump = Math.max(out.bump, -into); vx -= 1.4 * into * nx; vz -= 1.4 * into * nz; vx *= 0.55; vz *= 0.55; }
+        if (into < 0) { out.bump = Math.max(out.bump, -into); vx -= 1.4 * into * nx; vz -= 1.4 * into * nz; if(shield){boostTime=1;out.bump=0}else{vx *= 0.55; vz *= 0.55;} }
       }
     }
     // Don't wander too far from the circuit.
@@ -103,7 +105,7 @@ export function createDriving(car, track, colliders) {
         out.bump = Math.max(out.bump, Math.hypot(vx, vz)); vx *= -0.2; vz *= -0.2;
         gy = Math.max(ry, track.heightAt(car.position.x, car.position.z));
       }
-      car.position.y += (gy + 0.02 - car.position.y) * Math.min(1, dt * 14);
+      car.position.y += (gy + 0.02 + 3*Math.sin(Math.PI*flight/2) - car.position.y) * Math.min(1, dt * 14);
     }
     // Hills: lean the kart with the slope and let gravity help or hold it back a little.
     const slope = onRoad && track.slopes ? track.slopes[index] * (fx * track.tangents[index].x + fz * track.tangents[index].z) : 0;
@@ -141,6 +143,7 @@ export function createDriving(car, track, colliders) {
       index = i;
     },
     /** Power-up effects. */
+    reverse(){reverse=1.1}, protect(){shield=7}, fly(){flight=2;boostTime=2},
     boost(seconds) { boostTime = Math.max(boostTime, seconds); out.pendingBoost = true; },
     spin(seconds = 0.9) { spinTime = seconds; },
     slip(seconds = 1.1) { if (slipTime <= 0) { slipTime = seconds; vx *= 0.75; vz *= 0.75; return true; } return false; },
