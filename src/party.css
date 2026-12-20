@@ -1,0 +1,185 @@
+[hidden],#results.dancing .finale-panel,#results:not(.dancing) #party,#results:not(.stats-open) #stats-page,#results.stats-open #receipt,#dates[data-page="4"] .book-nav{display:none!important}
+#menu .menu-panel #gift-box{position:absolute;right:12px;top:43px;background:linear-gradient(150deg,#ffe8a1,#ffb033);padding:6px 9px;border-radius:18px;color:#66203c;font-size:13px;z-index:2}
+#gift-box span{display:block;font-size:28px}
+#gift-note,#wisdom{position:absolute;top:15%;max-width:min(80vw,410px);color:#fff7d9;background:#45132feb;padding:12px 16px;border:1px solid #ffdc99;border-radius:18px;z-index:4;pointer-events:none;text-align:center}
+#menu #wisdom{top:auto;bottom:31%;font-size:clamp(13px,2vw,18px)}
+#menu #gifts{background:linear-gradient(#ffde7c,#ffaf39);color:#611638}
+#menu .menu-panel .row:last-of-type{gap:8px}
+#menu .menu-panel .row:last-of-type button{font-size:clamp(12px,1.25vw,17px);padding:9px 12px}
+#results{padding:10px;justify-content:center;background:#31142c66}
+#results.dancing{background:none}
+#party-line{position:absolute;top:4%;left:50%;transform:translateX(-50%);background:#491933db;color:#fff4bf;padding:8px 15px;max-width:94vw;width:max-content;text-align:center;border-radius:30px;font-size:clamp(14px,2vw,22px)}
+#party-line:empty{display:none}
+#moves{display:flex;justify-content:center;gap:6px;position:absolute;inset:auto 0 max(12px,env(safe-area-inset-bottom))}
+#results #moves button{padding:4px;margin:0;font-size:23px;border-radius:50%;width:clamp(38px,11vw,51px);aspect-ratio:1}
+#results #moves #show-score{width:auto;aspect-ratio:auto;border-radius:26px;background:var(--red);color:white;font-size:15px;padding:7px 12px}
+#results .finale-panel{width:min(455px,96vw);gap:10px;padding:16px;max-height:96dvh;border-radius:25px;font-size:15px;align-items:stretch;text-align:center}
+.award-head{display:flex;align-items:center;justify-content:space-between;gap:4px}
+#results .award-head h2{font-size:clamp(19px,5.6vw,27px);margin:0;line-height:1.12}
+#results .award-head button{font-size:13px;flex:none;padding:7px}
+#results #summary-line{font-size:14px;color:#824759}
+#race-tabs{display:flex;background:#efd0c7;border-radius:20px;padding:2px}
+#results #race-tabs button{flex:1;border:none;box-shadow:none;background:none;color:#6a2643;font-size:14px;margin:0;padding:7px}
+#results #race-tabs [aria-pressed=true]{background:#6b2345;color:white}
+#results .row{display:flex;gap:7px;align-items:center}
+#results .row button,#results .row #btn-rematch{font-size:14px;margin:0;padding:9px 10px;white-space:nowrap}
+#results #next-place{width:34%;min-width:0;font-size:13px;padding:7px}
+#results #result-lines,#results #result-status,#results #payout{font-size:14px;margin:0}
+#results #double{padding:8px 5px;font-size:14px}
+#results #receipt{margin:0}
+#results #breakdown[open] #receipt-items{font-size:12px}
+#dates[data-page="4"]{width:min(500px,95vw)}
+#dates[data-page="4"] h3,#dates[data-page="4"] .hint{display:none}
+#dates #extras,#dates #routes,#dates #looks{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+#dates #extras button,#dates #routes button,#dates #looks button{white-space:normal;margin:1px;padding:10px 6px;font-size:14px;border-radius:15px;line-height:1.18;min-height:43px}
+#dates #extras button{background:var(--sea);color:white}
+#dates .pager,#tracks .pager{display:flex;align-items:center;justify-content:center;gap:15px;margin:9px auto 0}
+#tracks .pager{color:white;text-shadow:0 1px 4px #291530}
+.pager button{font-size:14px;padding:7px 15px}
+#tracks{gap:10px;justify-content:safe center}
+#tracks #track-cards{display:grid;grid-template-columns:repeat(3,1fr);width:min(840px,96vw);gap:10px}
+#tracks .track-card{width:100%;min-width:0}
+#tracks .track-card canvas{height:clamp(45px,12dvh,110px)}
+#tracks .track-card h3{font-size:16px}
+#tracks .track-card .info{padding:6px}
+#tracks .track-card p{display:none}
+#tracks .track-card .best{font-size:12px}
+#tracks h2,#tracks .pager{margin:0}
+#tracks .laps-panel{padding:5px 10px}
+@media(max-width:600px){
+ #menu .menu-panel .row:last-of-type{display:grid;grid-template-columns:repeat(6,1fr);gap:9px}
+ #menu .menu-panel .row:last-of-type button{grid-column:span 2;width:100%;font-size:13px;padding:9px 2px;margin:0}
+ #menu .menu-panel .row:last-of-type button:nth-child(-n+2){grid-column:span 3}
+ body:not(.online) #menu .menu-panel .row:last-of-type #gifts{grid-column:span 6}
+ #menu #wisdom{top:26%;bottom:auto}
+ #menu .menu-panel #gift-box{right:7px;top:40px;font-size:11px;padding:5px}
+ #menu .menu-panel #gift-box span{font-size:23px}
+ #results .finale-panel{padding:12px;gap:10px}
+ #results .row button,#results .row #btn-rematch{font-size:13px;padding:8px}
+ #tracks #track-cards{grid-template-columns:1fr 1fr}
+ #tracks .track-card h3{font-size:14px}
+ #dates .book-nav{gap:4px;padding:6px 2px}
+ #dates .book-nav button{font-size:12px;padding:7px 6px;margin:0}
+ #dates .guide{height:90px}
+}
+@media(max-height:660px){
+ #dates .guide,#dates .hint{display:none}
+ #dates main{padding:5px}
+ #dates main section{padding:8px}
+ #dates header{padding:4px 12px}
+ #dates main section>small{font-size:12px;margin:3px}
+ #dates #extras button,#dates #routes button,#dates #looks button{font-size:13px;min-height:32px;padding:6px}
+ #results .finale-panel{gap:8px;padding:10px}
+ #results #receipt{padding:8px}
+ #results #double{font-size:13px;margin:0}
+}
+@media(max-height:470px) and (orientation:landscape){
+ #menu .menu-panel .row:last-of-type button{font-size:12px;padding:6px 8px}
+ #menu .menu-panel .row:last-of-type{display:flex;flex-wrap:nowrap}
+ #menu #wisdom{top:37%;bottom:auto}
+ #results .finale-panel{display:grid;grid-template-columns:1fr 1fr;width:min(760px,97vw);align-items:center;gap:6px 12px;padding:10px}
+ #results .award-head{grid-column:1/-1}
+ #results .award-head h2{font-size:20px}
+ #results #summary-line{grid-column:1;grid-row:2}
+ #results #race-tabs{grid-column:1;grid-row:3}
+ #results #receipt,#results #stats-page{grid-column:1;grid-row:4/7;font-size:12px}
+ #results #receipt-next,#results #receipt-title,#results #payout,#results #result-status,#results #cup-result:not(:empty),#results #result-lines{font-size:12px}
+ #results .row button,#results .row #btn-rematch{font-size:12px;padding:7px}
+ #results .row{gap:6px}
+ #results .row,#results #double,#results #payout,#results #result-status{grid-column:2}
+ #results #next-place{font-size:11px;padding:5px}
+ #dates header{padding:2px 10px}
+ #dates #extras{grid-template-columns:repeat(3,1fr)}
+ #dates #extras button{min-height:42px}
+ #dates[data-page="4"]{width:min(650px,96vw)}
+ #dates .book-nav{padding:3px}
+ #dates .book-nav button{padding:5px 8px}
+ #dates #date-status{padding:4px;min-height:0}
+ #dates main section>small{display:none}
+ #dates #daily{margin:4px}
+ #dates #daily span{padding:3px}
+ #tracks{gap:6px;padding:5px}
+ #tracks #track-cards{grid-template-columns:repeat(2,1fr);width:min(490px,92vw)}
+ #tracks h2{font-size:19px}
+ #tracks .track-card canvas{height:43px}
+ #tracks .track-card h3{font-size:13px}
+ #tracks .laps-panel button,#tracks .back,#tracks .pager button{padding:5px 10px;font-size:13px}
+}
+@media(prefers-reduced-motion:no-preference){
+ @keyframes unwrap{0%,85%,100%{transform:none}89%{transform:rotate(-7deg)}94%{transform:rotate(8deg)}}
+ #gift-box span{animation:unwrap 4s infinite}
+ #gift-note,#wisdom,#moves{animation:lift-in .3s ease-out}
+}
+#tracks .destination{position:relative;width:100%;height:clamp(62px,15dvh,125px);overflow:hidden}
+.destination svg{display:block;width:100%;height:100%;transition:transform .25s}
+#tracks .track-card:not(:disabled):hover svg{transform:scale(1.07)}
+#tracks .destination canvas{position:absolute;right:5px;bottom:4px;width:auto;height:36%;border-radius:7px;border:1px solid #fffb}
+#tracks .track-card:disabled{opacity:1;background:#ffe6ed}
+#tracks .track-card:disabled .best{color:#702040}
+#tracks .track-card .info{min-height:54px}
+#tracks .track-card .best{margin:2px 0 0}
+#dates #balance{white-space:nowrap}
+#dates[data-page="4"] h2{font-size:clamp(16px,5vw,22px)}
+#dates[data-page="4"] header{gap:6px}
+@media(max-height:540px){
+ #tracks .destination{height:clamp(47px,18dvh,84px)}
+ #tracks .track-card .info{min-height:0;padding:4px}
+ #tracks .track-card .best{font-size:11px}
+ #tracks .track-card h3{font-size:13px;margin:0}
+}
+@media(max-width:600px) and (min-height:461px){
+ #tracks .destination{height:clamp(55px,11.5dvh,108px)}
+ #tracks .track-card .info{min-height:64px}
+}
+#dates[data-page="0"] .hint{display:none}
+#dates[data-page="0"] .guide{height:70px}
+#dates #tour,#dates #passport{margin:5px 0}
+#dates #balance{font-size:15px}
+#dates #date-status:not(:empty){font-size:13px;padding:5px 8px}
+#dates .book-nav button{white-space:nowrap}
+@media(max-height:480px) and (orientation:landscape){
+ #dates[data-page="0"] main section:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:3px 8px;font-size:13px;align-items:center}
+ #dates[data-page="0"] h3:first-of-type,#dates #bond,#dates #history,#dates[data-page="3"] #badges{display:none}
+ #dates #daily,#dates #claim,#dates[data-page="0"] h3:last-of-type{grid-column:2}
+ #dates[data-page="0"] h3:last-of-type{grid-row:1}
+ #dates #daily{grid-row:2}
+ #dates #claim{grid-row:3}
+ #dates #rank,#dates #bonus,#dates #mission,#dates #rainbow-task,#dates #tour{grid-column:1}
+ #dates #tour{margin:1px}
+ #dates #bonus button,#dates #claim{padding:5px 8px;font-size:13px}
+ #dates #routes,#dates #looks{grid-template-columns:repeat(3,1fr)}
+ #dates #story p,#dates #passport{font-size:13px;line-height:1.15;margin:4px}
+ #dates #story button{padding:5px 9px}
+ #dates main section h3{font-size:16px}
+ #dates #story{font-size:13px}
+ #select{display:grid;grid-template-columns:1fr 1fr;align-content:center;justify-items:center;gap:7px;padding:8px}
+ #select h2,#select .back{grid-column:1/-1;margin:0}
+ #select .cards{grid-area:2/2/4/3;gap:8px;flex-wrap:nowrap}
+ #select .cards .card{height:min(44dvh,27vw);width:auto}
+ #select-sub{font-size:13px;margin:0}
+ #select #solo-intro{font-size:13px;padding:6px}
+ #select #solo-goal{font-size:12px}
+ #select #sprint,#select #quick,#select .back{font-size:13px;padding:6px 10px}
+ #select .driver input{width:55%;min-width:0}
+ #modes .mode-card{padding:9px}
+ #modes .mode-icon{font-size:24px}
+ #modes .mode-card h3{font-size:16px}
+ #modes .mode-card p{font-size:12px}
+ #modes{gap:8px;padding:6px}
+}
+@media(orientation:portrait) and (max-width:600px){
+ #modes{gap:10px;padding:10px}
+ #modes .mode-cards{flex-direction:column;flex-wrap:nowrap}
+ #modes .mode-card{width:min(92vw,410px);padding:12px;display:block}
+ #modes .mode-icon{float:left;font-size:23px;margin-right:10px}
+ #modes .mode-card h3{font-size:19px}
+ #modes .mode-card p{margin-top:5px;font-size:13px;line-height:1.22}
+ #select{gap:8px;padding:10px}
+ #select .cards{flex-wrap:nowrap;gap:8px}
+ #select .card{height:auto;width:40vw}
+ #select-sub{margin:0;font-size:14px}
+ #select #solo-intro{padding:8px;font-size:14px}
+ #select #solo-goal{font-size:13px}
+ #select #sprint{font-size:15px;padding:8px}
+}
+#tracks #track-cards{max-width:100%} #tracks{padding-inline:10px}

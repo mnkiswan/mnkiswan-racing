@@ -32,11 +32,14 @@ export function setupAlbum(shop){
      section.hidden=i!==j
      nav.children[j].setAttribute('aria-pressed',String(i===j))
    })
+   shop.dataset.page=i
+   document.querySelector('#date-title').textContent=i===4?'Gifts & upgrades':'Date book'
    shop.scrollTop=0
  }
  pages.forEach(([label,hint,color,art],i)=>{
    const tab=document.createElement('button')
    tab.textContent=label
+   if(i===4)tab.hidden=true
    tab.onclick=()=>select(i)
    nav.append(tab)
    sections[i].insertAdjacentHTML('afterbegin',`<svg class="guide" viewBox="0 0 560 170" aria-hidden="true" style="background:${color}">

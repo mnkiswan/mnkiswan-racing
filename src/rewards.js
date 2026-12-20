@@ -1,3 +1,4 @@
+import {paginate} from './pages.js'
 import {setupAlbum} from './album.js'
 import {journalKey} from './journal.js'
 import {trackEvent} from './events.js'
@@ -64,6 +65,10 @@ export function plant(track,hearts){
   const h=home()
   mergeHome({...h,dates:h.dates+1,hearts:h.hearts+hearts,album:[track,...h.album].slice(0,4)})
 }
+function pageShop(){
+  for(const id of ['extras','looks','routes'])paginate($('#'+id),innerHeight<460?3:4)
+}
+addEventListener('resize',pageShop)
 function refresh(){
   const h=home(),pieces=['🌹','🪑','🐈','🌳']
   $('#garden').textContent=[0,1,-1,2,3].map(i=>i<0?'🏡':h.decor&(1<<i)?pieces[i]:'·').join(' ')
@@ -75,7 +80,7 @@ function refresh(){
   $('#rainbow-task').textContent=p.rainbowDay===today()?'✓ Rainbow date':'Finish with a rainbow boost · +10 ♥'
   const day=today()
   refreshJourney(p)
-  $('#btn-dates').textContent='Date book'+(p.day===day?'':' 🎁')
+  $('#btn-dates').textContent='Date book'
   $('#balance').textContent=p.wallet+' ♥'
   $('#rank').textContent='Bond level '+level(p)+' · '+(3-xp(p)%3)+' XP to go'
   $('#bond').value=xp(p)%3
@@ -108,6 +113,8 @@ function refresh(){
     if(!claimed && i===streak)cell.className='next'
     return cell
   }))
+  $('#gift-box').hidden=claimed
+  $('#gift-box strong').textContent='Daily +'+gifts[streak]+' ♥'
   $('#claim').disabled=claimed
   $('#claim').textContent=claimed?'Gift claimed today':'Claim '+gifts[streak]+' ♥'
   $('#looks').replaceChildren(...Object.entries(styles).map(([id,[name,cost,color]])=>{
@@ -119,20 +126,34 @@ function refresh(){
     return b
   }))
   $('#extras').replaceChildren()
-  if(ad.isRewardedSupported && !p.owned.includes("mint"))$("#extras").append(button("Watch ad · Unlock Mint comet trim and trail",()=>reward("mint_trail",()=>{p.owned.push("mint");p.style="mint";status.textContent="Mint comet equipped!"})))
+  if(ad.isRewardedSupported && !p.owned.includes("mint"))$("#extras").append(button("Watch ad · Mint comet",()=>reward("mint_trail",()=>{p.owned.push("mint");p.style="mint";status.textContent="Mint comet equipped!"})))
   if(ad.isRewardedSupported && p.mystery!==day)$('#extras').append(button('Watch ad · Mystery gift (5–15 ♥)',()=>reward('daily_gift',()=>{
     const n=5+Math.floor(Math.random()*11);p.wallet+=n;p.mystery=day;status.textContent='You got '+n+' ♥!'
   })))
+  if(ad.isRewardedSupported){
+    for(const id of ['berry','sunset','sky','peach','lagoon']){
+      if(p.owned.includes(id))continue
+      const [name,,color]=styles[id]
+      const offer=button('▶ Watch ad · '+name,()=>reward('kart_gift',()=>{
+        if(!p.owned.includes(id))p.owned.push(id)
+        p.style=id
+        status.textContent='Unlocked and wearing '+name+' ♥'
+      }))
+      offer.style.borderLeft='8px solid #'+color.toString(16).padStart(6,'0')
+      $('#extras').append(offer)
+    }
+  }else $('#extras').append('Video gifts unavailable here. ')
   if(!p.dance) {
-    $('#extras').append(button('Unlock victory dance · 40 ♥',()=>{p.wallet-=40;p.dance=true;save();duet('finish')},p.wallet<40))
-    if(ad.isRewardedSupported)$('#extras').append(button('Watch ad · Unlock victory dance',()=>reward('dance',()=>{p.dance=true;status.textContent='Victory dance unlocked!'})))
-  } else $('#extras').append('✓ Victory dance unlocked')
+    $('#extras').append(button('Upgrade dance · 40 ♥',()=>{p.wallet-=40;p.dance=true;save();duet('finish')},p.wallet<40))
+    if(ad.isRewardedSupported)$('#extras').append(button('Watch ad · Upgrade dance',()=>reward('dance',()=>{p.dance=true;status.textContent='Victory dance unlocked!'})))
+  } else $('#extras').append(button('✓ Dance upgrade owned',()=>{},true))
   for(const item of catalog){
     if(!Object.hasOwn(products,item.id)||!item.price||!item.priceCurrencyCode||purchases.includes(item.id))continue
     if(item.id==='wings_pack'&&['orchid','aurora','pearl'].every(s=>p.owned.includes(s)))continue
     if(item.id==='wedding_pack' && p.dance && p.owned.includes('wedding'))continue
     $('#extras').append(button(products[item.id]+' · '+item.price+' '+(item.priceCurrencyCode||''),()=>buy(item.id)))
   }
+  pageShop()
 }
 function entitle(id){
   if(id==='wings_pack')for(const style of ['orchid','aurora','pearl'])if(!p.owned.includes(style))p.owned.push(style)
@@ -177,10 +198,22 @@ function settle(state){
 ad.on(bridge.EVENT_NAME.REWARDED_STATE_CHANGED,settle)
 shop.oncancel=e=>{if(pending)e.preventDefault()}
 function openBook(page=0){
-  status.textContent='';refresh();selectPage(page);shop.showModal();shop.scrollTop=0
+  status.textContent='';$('#extras').dataset.page=0;refresh();selectPage(page);shop.showModal();shop.scrollTop=0
   shop.querySelector('.book-nav').scrollLeft=0
 }
 $('#btn-dates').onclick=()=>openBook()
+$('#gifts').onclick=()=>openBook(4)
+let lastDay=today()
+setInterval(()=>{if(today()!==lastDay&&!pending){lastDay=today();refresh()}},15000)
+$('#gift-box').onclick=()=>{
+  const amount=claim(p,today())
+  if(!amount){refresh();return}
+  trackEvent('daily_claim',{day:p.streak});save();duet('heart')
+  const note=$('#gift-note')
+  note.textContent='Day '+p.streak+' · +'+amount+' ♥ added!'
+  note.hidden=false
+  setTimeout(()=>note.hidden=true,2600)
+}
 $('#close-dates').onclick=()=>shop.close()
 $('#claim').onclick=()=>{
   const n=claim(p,today())

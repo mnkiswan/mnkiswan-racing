@@ -46,11 +46,12 @@ export async function createFinale(scene, world, cars, ambience, dance, trim) {
   const dummy = new THREE.Object3D();
 
   const prevFw = ambience.fireworks; ambience.fireworks = true;
-  let time = 0;
+  let time = 0, move=-1, beatTime=0;
   const focus = spot.clone().setY(spot.y + 1.15); // aim low so the couple sits in the upper half, above the results card
 
   return {
     focus,
+    perform(index){move=index;beatTime=2.4},
     update(dt, camera) {
       time += dt;
       big.position.y = spot.y + 3.9 + Math.sin(time * 2) * 0.15; big.scale.setScalar(0.7 + Math.sin(time * 6) * 0.04);
@@ -61,18 +62,25 @@ export async function createFinale(scene, world, cars, ambience, dance, trim) {
       });
       small.instanceMatrix.needsUpdate = true;
       for (const [k, m] of people.entries()) m.position.y = spot.y + Math.abs(Math.sin(time * 3 + k)) * 0.12; // happy little bounce
-      if(dance) {
+      beatTime=Math.max(0,beatTime-dt)
+      const special=beatTime>0?move:-1
+      const pulse=Math.sin(Math.PI*beatTime/2.4)**2
+      {
         people.forEach((person,i)=>{
-          const beat=time*4.2+i*Math.PI
-          person.rotation.z=.13*Math.sin(beat)
-          person.rotation.y=face+(i?-.35:.35)+.32*Math.sin(beat)
-          person.position.y=spot.y+.23*Math.max(0,Math.sin(beat))
+          const beat=time*(dance?5.4:3.8)+i*Math.PI
+          person.rotation.z=(dance?.16:.09)*Math.sin(beat)+(i?-1:1)*pulse*(special===0?.29:0)
+          person.rotation.y=face+(i?-1:1)*(.35+((special===0||special===4)?.72*pulse:0))+.23*Math.sin(beat)
+          if(special===3)person.rotation.y+=(i?-1:1)*Math.PI*2*(1-beatTime/2.4)
+          if(special===1)person.rotation.x=.28*pulse
+          else person.rotation.x=0
+          person.position.y=spot.y+(dance?.32:.16)*Math.max(0,Math.sin(beat))+(special===2?.55*pulse:0)
         })
         big.rotation.y=face+time*1.6
       }
       // Slow orbit in front of the couple.
       const a = face + Math.sin(time * 0.25) * 0.55;
-      camera.position.set(spot.x + Math.sin(a) * 4.4, spot.y + 1.45 + Math.sin(time * 0.3) * 0.2, spot.z + Math.cos(a) * 4.4);
+      const radius=Math.max(4.4,2.25/(camera.aspect*Math.tan(camera.fov*Math.PI/360)))
+      camera.position.set(spot.x + Math.sin(a) * radius, spot.y + 1.45 + Math.sin(time * 0.3) * 0.2, spot.z + Math.cos(a) * radius);
       camera.lookAt(focus);
     },
     dispose() {

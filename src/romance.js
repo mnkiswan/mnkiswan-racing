@@ -173,8 +173,8 @@ function petalPatchTexture() {
 
 // ---------- emotes ----------
 export const EMOTES = ['❤️', '😘', '😉', '🌹'];
-export const PHRASES = ['Catch me if you can 😜', 'Love you 💕', 'Too slow, darling! 😏', 'Wait for me 🥺', 'Nice drift! 😍', "You're cute when you lose 😘", 'Race you to the arch! 🏁', 'Eyes on the road… not me 😉'];
-export const REPLIES = ['Oh you wish 😏', 'Love you more 💗', 'Coming for you! 😤', 'Aww 🥰', 'Hehe 😘', 'Not fair! 🙈'];
+export const PHRASES = ['Winner picks our next date 🌙','I brake for your smile 💋','You look cute in my mirror 😉','One more lap, one more kiss?','Meet me under the heart 💞','Catch me if you can 😜', 'Love you 💕', 'Too slow, darling! 😏', 'Wait for me 🥺', 'Nice drift! 😍', "You're cute when you lose 😘", 'Race you to the arch! 🏁', 'Eyes on the road… not me 😉'];
+export const REPLIES = ['Deal! You bring the stars ✨','Then smile back 😘','Watch the road, cutie 😂','Make it two 💕','Race you there! 🌹','Oh you wish 😏', 'Love you more 💗', 'Coming for you! 😤', 'Aww 🥰', 'Hehe 😘', 'Not fair! 🙈'];
 export const OVERTAKE = ['Bye bye! 😜', 'See you at the finish 💋', 'Keep up, cutie 😏', 'Missed me? 😘'];
 export const PASSED = ['Hey! Wait for me 🥺', 'Not fair! 😤', "I'm coming back! 💪"];
 export const STATIONS = [
