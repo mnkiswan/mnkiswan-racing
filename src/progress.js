@@ -101,3 +101,13 @@ export function milestone(p){
   if(!accessible(p,'moon'))remaining.unshift({id:'moon',left:2-p.races,unit:'race'})
   return remaining.sort((a,b)=>a.left-b.left)[0]||null
 }
+
+// Prefer a newly unlocked date, then an unvisited destination in travel order.
+export function planDate(p,ids,current,forecast=false){
+  const races=p.races+(forecast?1:0),after={...p,races},before={...p,races:races-1}
+  const i=ids.indexOf(current)
+  const available=ids.slice(i+1).concat(ids.slice(0,i)).filter(id=>accessible(after,id))
+  const unlocked=available.find(id=>!accessible(before,id)&&!p.visits.includes(id))
+  const id=unlocked||available.find(id=>!p.visits.includes(id))||available[0]
+  return id?{id,fresh:!!unlocked}:null
+}

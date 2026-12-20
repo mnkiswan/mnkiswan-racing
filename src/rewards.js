@@ -1,3 +1,4 @@
+import {planDate} from './progress.js'
 import {intermission} from './intermission.js'
 import {paginate} from './pages.js'
 import {setupAlbum} from './album.js'
@@ -274,3 +275,4 @@ if(bridge.social?.isRateSupported){
 }
 refresh()
 restorePaid()
+export const suggestDate=(current,forecast=false)=>planDate(p,Object.keys(TRACKS),current,forecast)

@@ -47,7 +47,9 @@ export function raceTour(track,camera,scene,kart){
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
   let elapsed=0,resolve
   const done=new Promise(r=>{resolve=r})
+  const timer=setTimeout(end,2600)
   function end(){
+    clearTimeout(timer)
     if(!resolve)return
     skip.onclick=null
     box.hidden=true
@@ -58,7 +60,7 @@ export function raceTour(track,camera,scene,kart){
   function update(dt){
     if(!resolve)return
     elapsed+=dt
-    const t=clamp(elapsed/(reduced?1.3:5.2))
+    const t=clamp(elapsed/(reduced ? .8 : 2.3))
     kart.position.copy(shot.start).addScaledVector(shot.forward,reduced?0:-4*(1-t)**4)
     shot.frame(reduced ? .08 : t)
     if(t>=1)end()
@@ -66,5 +68,5 @@ export function raceTour(track,camera,scene,kart){
   skip.onclick=end
   box.hidden=false
   update(0)
-  return {update,done}
+  return {update,done,end}
 }

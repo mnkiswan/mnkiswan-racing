@@ -8,8 +8,8 @@ import { heartShape } from './romance.js';
  * The end-of-race moment: both characters together beside their karts, a big glowing heart,
  * floating hearts and fireworks, with the camera slowly circling. Returns { update, dispose, focus }.
  */
-export async function createFinale(scene, world, cars, ambience, dance, trim) {
-  const track = world.track, group = new THREE.Group(); scene.add(group);
+export async function createFinale(scene, world, cars, ambience, dance, trim, active=()=>true) {
+  const track = world.track, group = new THREE.Group();
   // On the road just past the start line (flat, no tall grass in front of the camera).
   const i = Math.floor(track.N * 0.03), p = track.pts[i], n = track.normals[i], t = track.tangents[i];
   const spot = new THREE.Vector3(p.x + n.x * 2.5, p.y + 0.03, p.z + n.z * 2.5);
@@ -31,6 +31,8 @@ export async function createFinale(scene, world, cars, ambience, dance, trim) {
   // The rigs load in a T-pose: lower the arms, and let the inner hands reach for each other.
   if (people.length === 2) { poseArms(people[0], people[1].position); poseArms(people[1], people[0].position); }
   // The karts (which have their drivers modelled in) step aside for this moment.
+  if(!active())return null
+  scene.add(group)
   const parked = [];
   for (const id of ['mnki', 'swan']) { const c = cars[id]; parked.push({ c, pos: c.position.clone(), rot: c.rotation.clone(), vis: c.visible }); c.visible = false; }
 
