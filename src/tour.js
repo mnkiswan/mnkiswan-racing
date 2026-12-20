@@ -1,39 +1,70 @@
 import * as THREE from 'three'
 
-// Capture one overhead frame of the loaded world, then animate its presentation
-// without rendering the entire circuit a second time on every phone frame.
-export function raceTour(track,title,racers,scene,renderer){
-  const box=document.querySelector('#flyover'),canvas=box.querySelector('canvas')
-  const ctx=canvas.getContext('2d'),bounds=new THREE.Box3().setFromPoints(track.pts)
-  const center=bounds.getCenter(new THREE.Vector3()),size=bounds.getSize(new THREE.Vector3())
-  const aspect=Math.min(1.8,Math.max(.8,innerWidth/(innerHeight*.64)))
-  const h=Math.max((size.z+45)/.75,(size.x+45)/(.74*aspect)),w=h*aspect
-  const camera=new THREE.OrthographicCamera(-w/2,w/2,h/2,-h/2,1,2000)
-  camera.position.set(center.x,center.y+700,center.z)
-  camera.up.set(0,0,-1);camera.lookAt(center)
-  canvas.width=1200;canvas.height=Math.round(1200/aspect)
-  const fog=scene.fog
-  try{
-    scene.fog=null
-    renderer.render(scene,camera)
-    ctx.drawImage(renderer.domElement,0,0,1200,canvas.height)
-  }finally{scene.fog=fog}
-  box.querySelector('strong').textContent=title
-  box.querySelector('span').textContent=racers.map(r=>r.name+' · '+r.status).join('   ♥   ')
-  racers.forEach(({index,name},i)=>{
-    const point=track.pts[Math.max(0,index)%track.N].clone().project(camera)
-    const x=600*(1+point.x),y=canvas.height*(1-point.y)/2
-    const dy=i?1:-1,yy=y+dy*72
-    ctx.fillStyle=ctx.strokeStyle=i?'#77ffe9':'#ff9ec0'
-    ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,yy);ctx.stroke()
-    ctx.beginPath();ctx.arc(x,y+dy*10,16,0,7);ctx.fill()
-    ctx.beginPath();ctx.roundRect(x-95,yy-32,190,64,27);ctx.fill()
-    ctx.fillStyle='#241630';ctx.font='900 44px system-ui';ctx.textAlign='center';ctx.fillText(name,x,yy+15)
-  })
+const ease=t=>t*t*(3-2*t)
+const clamp=t=>Math.max(0,Math.min(1,t))
+const up=new THREE.Vector3(0,1,0)
+
+// A continuous dolly and crane shot. The finish straight stays in frame while
+// the lens opens toward the inside of the circuit, never pointing straight down.
+export function finishShot(track,camera,fog){
+  const i=Math.round(10*track.N/track.length)
+  const start=track.pts[i],forward=track.tangents[i].clone().setY(0).normalize()
+  const center=new THREE.Box3().setFromPoints(track.pts).getCenter(new THREE.Vector3())
+  const side=forward.clone().cross(up)
+  const turn=center.clone().sub(start).dot(side)>0?1:-1
+  const near=fog?.near,far=fog?.far,fov=camera.fov
+  const aim=new THREE.Vector3(),offset=new THREE.Vector3()
+  return {
+    start,forward,
+    frame(t){
+      const sweep=ease(clamp(t)),lift=ease(clamp((t-.12)/.88))
+      const distance=Math.max(5,3.75/camera.aspect)-3*(1-t)**4+sweep*7+lift*lift*120
+      offset.copy(forward).applyAxisAngle(up,turn*(-.26+.38*sweep+.88*lift*lift))
+      camera.position.copy(start).addScaledVector(offset,distance)
+      camera.position.y+=1.9+3*sweep+lift*lift*63
+      aim.copy(start).addScaledVector(forward,-4*(1-t)**4).lerp(center,.11*lift*lift)
+      aim.y=start.y+1.38+lift*lift*5
+      camera.lookAt(aim)
+      camera.fov=48+12*sweep
+      camera.updateProjectionMatrix()
+      if(fog){fog.near=near+lift*76;fog.far=far+lift*265}
+    },
+    restore(){
+      camera.fov=fov;camera.updateProjectionMatrix()
+      if(fog){fog.near=near;fog.far=far}
+    }
+  }
+}
+
+export function raceTour(track,camera,scene,kart){
+  const box=document.querySelector('#flyover'),skip=box.querySelector('button')
+  const shot=finishShot(track,camera,scene.fog)
+  // Stage the winning kart beyond the arch, even if its last network snapshot
+  // was from before it crossed the line. Leave the actual race state untouched.
+  const pos=kart.position.clone(),rot=kart.rotation.clone(),visible=kart.visible
+  kart.visible=true
+  kart.rotation.set(0,Math.atan2(-shot.forward.x,-shot.forward.z),0)
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+  let elapsed=0,resolve
+  const done=new Promise(r=>{resolve=r})
+  function end(){
+    if(!resolve)return
+    skip.onclick=null
+    box.hidden=true
+    kart.position.copy(pos);kart.rotation.copy(rot);kart.visible=visible
+    shot.restore()
+    resolve();resolve=null
+  }
+  function update(dt){
+    if(!resolve)return
+    elapsed+=dt
+    const t=clamp(elapsed/(reduced?1.3:5.2))
+    kart.position.copy(shot.start).addScaledVector(shot.forward,reduced?0:-4*(1-t)**4)
+    shot.frame(reduced ? .08 : t)
+    if(t>=1)end()
+  }
+  skip.onclick=end
   box.hidden=false
-  return new Promise(resolve=>{
-    const skip=box.querySelector('button'),timer=setTimeout(done,4000)
-    function done(){clearTimeout(timer);skip.onclick=null;box.hidden=true;resolve()}
-    skip.onclick=done
-  })
+  update(0)
+  return {update,done}
 }

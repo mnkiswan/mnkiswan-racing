@@ -6,7 +6,8 @@ export function createAI(car, track, driving, skill = 0.9, together = false) {
   const input = { up: false, down: false, left: false, right: false, brake: false };
   const lane = together ? 3.1 : (Math.random() - 0.5) * 3; // Together: drive in the lane beside you; racing: slight line variation
 
-  return function think(gapToPlayer, playerSpeed) {
+  let cooldown=0
+  return function think(gapToPlayer, playerSpeed, dt=1/60, active=true) {
     const N = track.N, idx = driving.index < 0 ? N - 6 : driving.index, speed = driving.speed;
     const ahead = Math.round(6 + speed * 0.33);
     const i = (idx + ahead) % N, p = track.pts[i], n = track.normals[i];
@@ -22,12 +23,30 @@ export function createAI(car, track, driving, skill = 0.9, together = false) {
     const a = track.tangents[idx], b = track.tangents[(idx + 26) % N];
     const bend = Math.acos(Math.max(-1, Math.min(1, a.x * b.x + a.z * b.z)));
     let target = Math.max(11, 34 * skill - bend * 15); // never below a crawl, even for hairpins
+    // Use metres: a fraction of a lap can mean hundreds of metres on long routes.
+    const behind=-gapToPlayer*track.length
+    const chase=Math.max(0,Math.min(1,(behind-5)/32))
+    const clear=Math.max(0,1-bend/.68)
     if (together) {
-      // A date, not a race: stay right beside your sweetheart.
-      target = Math.max(8, Math.min(target + 2, (playerSpeed ?? target) + (gapToPlayer < -0.004 ? 5 : gapToPlayer > 0.004 ? -6 : 0)));
+      const pace=(playerSpeed??target)+Math.max(-6,Math.min(10,behind*.6))
+      target=Math.max(8,Math.min(target+(track.id==='poland'?1:2+5*chase*clear),pace))
     } else {
-      if (gapToPlayer > 0.08) target -= 5;  // well ahead: ease off
-      if (gapToPlayer < -0.08) target += 4; // behind: push harder
+      target+=chase*(3+5*clear)-Math.min(5,Math.max(0,(-behind-15)/9))
+      driving.slipstream=5*chase*clear
+    }
+    // Only spend a short boost on an open straight. Sample several headings
+    // so an S-bend cannot look straight just because its exit is parallel.
+    if(active)cooldown=Math.max(0,cooldown-dt)
+    if(active&&behind>21&&cooldown===0&&speed>15&&speed<34&&Math.abs(dh)<.16&&bend<.34&&track.id!=='poland'){
+      const range=Math.ceil(66*N/track.length)
+      let open=true
+      for(let step=5;step<=range;step+=5){
+        if(a.dot(track.tangents[(idx+step)%N])<.93){open=false;break}
+      }
+      if(open){
+        driving.boost(behind>48?1:.57)
+        cooldown=behind>48?3.8:6
+      }
     }
     input.up = speed < target;
     input.down = speed > target + 4;

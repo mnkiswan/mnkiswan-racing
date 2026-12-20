@@ -1406,19 +1406,15 @@ function finish(now,stopped=false) {
   const race=state.me;setTimeout(()=>{if(state.me===race&&state.mode==='done')startFinale()},650)
 }
 
+let finishCamera=null
 async function startFinale() {
-  const opponent=state.rival
-  const rivalProgress=opponent?.laps?.progress()??opponent?.progress??0
-  const finishers=[{name:NAME[state.myCar],index:state.stopped?state.me.driving.index:0,status:state.stopped?'Stopped':fmtTime(state.finishTime)}]
-  if(opponent){
-    const completed=opponent.finishTime!=null
-    const fraction=Math.max(0,rivalProgress)
-    finishers.push({name:NAME[opponent.id],index:completed?0:Math.floor((fraction%1)*world.track.N),
-      status:completed?fmtTime(opponent.finishTime):Math.min(99,Math.max(0,opponent.stoppedAt??Math.floor(fraction*100/state.laps)))+'%'+(opponent.stopped?' stopped':'')})
-  }
   $('#hud').classList.add('hidden')
   stopEngines()
-  await raceTour(world.track,TRACKS[state.trackId].name,finishers,scene,renderer)
+  emotes.clear();itemFx.clear();collect.clear()
+  const winner=amAhead()||!state.rival?state.myCar:state.rival.id
+  finishCamera=raceTour(world.track,camera,scene,cars[winner])
+  await finishCamera.done
+  finishCamera=null
   // The CPU stops when the finale starts: estimate its finish from its pace so far.
   const r = state.rival;
   if (r?.laps && r.finishTime === null) {
@@ -1433,6 +1429,7 @@ async function startFinale() {
   updateResults();
   show('#results')
   beginParty()
+  renderer.domElement.animate([{opacity:.25},{opacity:1}],{duration:350})
   $('#results .finale-panel').scrollTop=0
 
 }
@@ -1671,7 +1668,8 @@ renderer.setAnimationLoop((now) => {
   particles.update(dt); itemFx.update(dt); emotes.update(dt); collect.update(dt, t);
 
   const racing = ['countdown', 'racing'].includes(state.mode) && world && state.me;
-  if (racing && !state.paused) raceFrame(now, dt);
+  if(finishCamera)finishCamera.update(Math.min(.15,rawDt))
+  else if (racing && !state.paused) raceFrame(now, dt);
   else if (state.mode === 'finale' && finale){
     finale.update(dt,camera)
     if(state.partyLeft>0&&(state.partyLeft-=Math.min(.2,rawDt))<=0)panel(true)
@@ -1779,7 +1777,7 @@ function raceFrame(now, dt) {
     if (state.kind === 'cpu') {
       const gap = r.laps.progress() - me.laps.progress();
       if (state.gameMode==='race' && itemFx.onPetals(rc.position)) r.driving.slip(1.1);
-      const rout = r.driving.update(dt, r.ai(gap, me.driving.speed), state.mode !== 'countdown' && !r.laps.finished);
+      const rout = r.driving.update(dt, r.ai(gap, me.driving.speed,dt,state.mode==='racing'&&!r.laps.finished), state.mode !== 'countdown' && !r.laps.finished);
       if(state.mode==='racing'&&!r.laps.finished){
         // Catch a CPU spinning against a barrier even if it never reports zero speed.
         const progress=r.laps.progress()
