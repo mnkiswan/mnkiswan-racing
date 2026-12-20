@@ -581,7 +581,8 @@ const nickname=s=>typeof s==='string'?s.replace(/[^\p{L}\p{M}\p{N} _-]/gu,'').tr
 function trackPicker(next,initial,prefix=''){
   function choose(id){
     next.value=id
-    next.innerHTML=poster(id)+'<span>'+prefix+TRACKS[id].name+'</span>'
+    if(next.id==='next-place')ticket(next,id,'Choose track',TRACKS[id].name)
+    else next.innerHTML=poster(id)+'<span>'+prefix+TRACKS[id].name+'</span>'
     $('#places').close()
   }
   choose(initial)
@@ -1327,8 +1328,9 @@ function startRace(kind) {
   next.classList.toggle('hidden',!!winter||kind!=='online'||!state.isHost)
   next.disabled=false
   trackPicker(next,state.trackId,"Next · ")
-  $('#btn-change-track').classList.toggle('hidden', kind === 'online');
-  $('#btn-change-track').textContent=winter?'Next stop':'Track'
+  $('#btn-change-track').textContent='All tracks'
+  $('#btn-change-track').classList.toggle('hidden',!!winter||kind==='online')
+  $('#next-stop').classList.add('hidden')
   const def = TRACKS[state.trackId];
   if (together) playMusic('ice-cream-date', 'ice-cream-date-intro'); else playMusic(def.music);
   if (storyInfo().anniversary) setTimeout(() => banner('Happy anniversary! 🎉💞', 2500), 2200);
@@ -1427,6 +1429,7 @@ async function startFinale() {
   playMusic('next-to-you'); duet('finish');
   finale = await createFinale(scene, world, cars, ambience, dance(), state.trim);
   updateResults();
+  nextStop()
   show('#results')
   beginParty()
   renderer.domElement.animate([{opacity:.25},{opacity:1}],{duration:350})
@@ -1530,7 +1533,29 @@ $('#btn-rematch').addEventListener('click', async () => {
   $('#show-party').disabled=false;$('#see-progress').disabled=true;$('#double').disabled=true;$('#next-place').disabled=true;state.wantRematch.me = true; net?.send({ t: 'rematch',round:state.round });
   if (state.wantRematch.them) beginRematch(); else $('#result-status').textContent = 'Waiting for your sweetheart… 💗';
 });
-$('#btn-change-track').addEventListener('click', () => { purpose = 'cpu'; stopEngines(); endFinale(); state.mode = 'menu'; if(winter){preview=(stage+1)%stops.length;launchSnow('solo')}else showTracks(); });
+function ticket(button,id,label,name){
+  button.value=id
+  button.innerHTML=poster(id)+'<b><small>'+label+'</small>'+name+'</b><i aria-hidden="true">➜</i>'
+}
+function nextStop(){
+  const button=$('#next-stop')
+  if(state.kind==='online'){button.classList.add('hidden');return}
+  const stageNext=stops[(stage+1)%stops.length]
+  const currentIndex=TRACK_IDS.indexOf(state.trackId)
+  const id=winter?stageNext[0]:TRACK_IDS.slice(currentIndex+1).concat(TRACK_IDS.slice(0,currentIndex)).find(id=>canTravel(id))
+  button.classList.toggle('hidden',!id)
+  if(id)ticket(button,id,'Next stop',winter?stageNext[1]:TRACKS[id].name)
+}
+$('#next-stop').onclick=()=>{
+  const id=$('#next-stop').value
+  if(state.kind==='online'||(!winter&&!canTravel(id)))return
+  purpose='cpu';stopEngines();endFinale();state.mode='menu'
+  if(winter){preview=(stage+1)%stops.length;launchSnow('solo')}
+  else chooseTrack(id)
+}
+$('#btn-change-track').onclick=()=>{
+  purpose='cpu';stopEngines();endFinale();state.mode='menu';showTracks()
+}
 function beginRematch() {
   if (!state.isHost) return;
   if(state.mode!=='finale'||!net)return
