@@ -1,3 +1,4 @@
+import {invitation} from './invitations.js'
 import {raceTour} from './tour.js'
 import {pauseMusic} from './audio.js'
 import {stops,snowRun} from './christmas.js'
@@ -1537,6 +1538,7 @@ function ticket(button,id,label,name){
   button.value=id
   button.innerHTML=poster(id)+'<b><small>'+label+'</small>'+name+'</b><i aria-hidden="true">➜</i>'
 }
+const visits=new Map()
 function nextStop(){
   const button=$('#next-stop')
   if(state.kind==='online'){button.classList.add('hidden');return}
@@ -1544,7 +1546,13 @@ function nextStop(){
   const currentIndex=TRACK_IDS.indexOf(state.trackId)
   const id=winter?stageNext[0]:TRACK_IDS.slice(currentIndex+1).concat(TRACK_IDS.slice(0,currentIndex)).find(id=>canTravel(id))
   button.classList.toggle('hidden',!id)
-  if(id)ticket(button,id,'Next Date',winter?stageNext[1]:TRACKS[id].name)
+  if(!id)return
+  ticket(button,id,'Next Date',winter?stageNext[1]:TRACKS[id].name)
+  const visit=visits.get(id)||0
+  const line=document.createElement('em')
+  line.textContent=NAME[other(state.myCar)]+' ♥ “'+invitation(id,visit,winter?(stage+1)%stops.length:-1)+'”'
+  button.querySelector('b').append(line)
+  visits.set(id,visit+1)
 }
 $('#next-stop').onclick=()=>{
   const id=$('#next-stop').value

@@ -75,3 +75,11 @@ body.touch-ui #hud #social button{width:43px;height:43px;font-size:21px}
  #results button.ticket b{font-size:14px}
  #results button.ticket i{width:30px;height:30px}
 }
+#results .finale-panel button#next-stop{height:auto;min-height:74px;padding-block:8px;white-space:normal}
+#results #next-stop b{max-width:calc(100% - 42px);gap:3px}
+#results #next-stop em{font:600 clamp(12px,1.8vw,14px)/1.2 system-ui;color:#fff3d9;text-shadow:0 1px 3px #2b071c,0 0 5px #440829}
+#results #next-stop:before{background:linear-gradient(105deg,#581037 8%,#841544 30%,#6a103682 68%,transparent 92%)}
+@media(max-height:500px){
+ #results .finale-panel button#next-stop{min-height:58px;padding-block:4px}
+ #results #next-stop b{gap:1px}
+}
