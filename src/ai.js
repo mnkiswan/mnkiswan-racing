@@ -8,9 +8,12 @@ export function createAI(car, track, driving, skill = 0.9, together = false) {
 
   return function think(gapToPlayer, playerSpeed) {
     const N = track.N, idx = driving.index < 0 ? N - 6 : driving.index, speed = driving.speed;
-    const ahead = Math.round(8 + speed * 0.45);
+    const ahead = Math.round(6 + speed * 0.33);
     const i = (idx + ahead) % N, p = track.pts[i], n = track.normals[i];
-    const tx = p.x + n.x * lane, tz = p.z + n.z * lane;
+    // Pull the outside partner in before a bend instead of aiming at the verge.
+    const curve = 1-track.tangents[idx].dot(track.tangents[i])
+    const offset = lane * Math.max(.15,1-curve*5)
+    const tx = p.x + n.x * offset, tz = p.z + n.z * offset;
     const want = Math.atan2(-(tx - car.position.x), -(tz - car.position.z));
     let dh = want - car.rotation.y; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
     input.left = dh > 0.04; input.right = dh < -0.04;

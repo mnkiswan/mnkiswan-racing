@@ -26,7 +26,7 @@ export const TRACKS = {
     notes: [0.08, 0.42, 0.7],
     landmarks: [
       ['decor/grand_windmill', 0.08, -1, 32, 22], ['decor/gazebo', 0.2, 1, 22, 10],
-      ['decor/carousel', 0.3, -1, 26, 14], ['decor/bench_swing-3', 0.4, 1, 13, 4],
+      ['decor/bench_swing-3', 0.4, 1, 13, 4],
       ['town/cottages', 0.48, -1, 30, 22], ['decor/koi_pond', 0.56, 1, 22, 10],
       ['decor/sunset_bench-3', 0.66, -1, 13, 4], ['buildings/barn', 0.74, 1, 28, 16],
       ['decor/love_notes_display', 0.86, -1, 14, 4], ['town/chapel', 0.93, 1, 30, 16],
@@ -60,7 +60,7 @@ export const TRACKS = {
       ['town/harbour_inn', 0.22, 1, 26, 16], ['decor/bench_swing-3', 0.33, 1, 12, 4],
       ['town/ferry_landing', 0.4, 1, 26, 16], ['decor/star_lanterns', 0.5, -1, 14, 6],
       ['town/flower_market', 0.58, -1, 28, 16], ['decor/gazebo', 0.68, -1, 22, 10],
-      ['town/cottages', 0.76, 1, 30, 22], ['decor/carousel', 0.88, -1, 26, 14],
+      ['town/cottages', 0.76, 1, 30, 22],
     ],
     boats: [[-60, -110], [40, -130], [120, -100]],
     balloons: 4,
@@ -89,8 +89,7 @@ export const TRACKS = {
     arches: [['decor/arbor_of_lights', 0.13], ['decor/arbor_of_lights', 0.37], ['decor/arbor_of_lights', 0.63], ['decor/arbor_of_lights', 0.87]],
     notes: [0.08, 0.5, 0.76],
     landmarks: [
-      ['town/festival_pavilion', 0.05, -1, 30, 22], ['town/village_carousel', 0.18, 1, 26, 16],
-      ['town/clock_square', 0.28, -1, 28, 20], ['decor/star_lanterns', 0.35, 1, 14, 6],
+      ['town/festival_pavilion', 0.05, -1, 30, 22], ['town/clock_square', 0.28, -1, 28, 20], ['decor/star_lanterns', 0.35, 1, 14, 6],
       ['town/chapel', 0.45, -1, 26, 16], ['decor/bench_swing-3', 0.55, 1, 12, 4],
       ['town/music_hall', 0.6, -1, 24, 14], ['town/tea_room', 0.7, 1, 24, 14],
       ['decor/heart_arbor', 0.8, -1, 14, 6], ['decor/fountain', 0.92, 1, 20, 8],
@@ -121,7 +120,7 @@ export const TRACKS = {
     arches: [['decor/rose_arch', 0.12], ['decor/heart_arbor', 0.37], ['decor/rose_arch', 0.62], ['decor/heart_arbor', 0.88]],
     notes: [0.05, 0.3, 0.55],
     landmarks: [
-      ['decor/carousel', 0.1, 1, 28, 14], ['decor/bench_swing-3', 0.22, -1, 12, 4],
+      ['decor/bench_swing-3', 0.22, -1, 12, 4],
       ['decor/flower_cart', 0.3, 1, 14, 4], ['decor/sunset_bench-3', 0.45, -1, 12, 4],
       ['decor/love_notes_display', 0.68, 1, 14, 4], ['decor/koi_pond', 0.78, 1, 22, 10],
       ['decor/bench_swing-3', 0.92, -1, 12, 4],
@@ -157,8 +156,7 @@ export const TRACKS = {
     landmarks: [
       ['town/lighthouse', 0.04, 1, 34, 28], ['decor/sunset_bench-3', 0.09, 1, 13, 4], ['town/harbour_inn', 0.15, -1, 28, 16],
       ['decor/bench_swing-3', 0.21, 1, 13, 4], ['town/ferry_landing', 0.27, -1, 28, 16], ['decor/gazebo', 0.33, -1, 24, 10],
-      ['decor/grand_windmill', 0.4, 1, 36, 22], ['town/cottages', 0.47, -1, 32, 22], ['decor/carousel', 0.53, 1, 28, 14],
-      ['town/chapel', 0.62, -1, 30, 16], ['decor/koi_pond', 0.68, 1, 24, 10], ['town/flower_market', 0.75, -1, 30, 16],
+      ['decor/grand_windmill', 0.4, 1, 36, 22], ['town/cottages', 0.47, -1, 32, 22], ['town/chapel', 0.62, -1, 30, 16], ['decor/koi_pond', 0.68, 1, 24, 10], ['town/flower_market', 0.75, -1, 30, 16],
       ['decor/love_notes_display', 0.81, 1, 14, 4], ['town/observatory', 0.88, -1, 30, 14], ['decor/star_lanterns', 0.95, 1, 14, 6],
     ],
     boats: [[-300, -420], [60, -460], [380, -400]],
@@ -189,8 +187,7 @@ export const TRACKS = {
     arches: [['decor/arbor_of_lights', 0.04], ['decor/arbor_of_lights', 0.3], ['decor/heart_arbor', 0.48], ['decor/arbor_of_lights', 0.78], ['decor/heart_arbor', 0.94]],
     notes: [0.06, 0.26, 0.46, 0.66, 0.86],
     landmarks: [
-      ['town/festival_pavilion', 0.03, -1, 32, 22], ['decor/bench_swing-3', 0.1, 1, 13, 4], ['town/village_carousel', 0.2, -1, 28, 16],
-      ['decor/star_lanterns', 0.27, 1, 14, 6], ['town/chapel', 0.34, -1, 30, 16], ['decor/sunset_bench-3', 0.42, 1, 13, 4],
+      ['town/festival_pavilion', 0.03, -1, 32, 22], ['decor/bench_swing-3', 0.1, 1, 13, 4], ['decor/star_lanterns', 0.27, 1, 14, 6], ['town/chapel', 0.34, -1, 30, 16], ['decor/sunset_bench-3', 0.42, 1, 13, 4],
       ['town/clock_square', 0.5, -1, 30, 20], ['decor/gazebo', 0.57, 1, 24, 10], ['town/music_hall', 0.7, -1, 28, 14],
       ['decor/heart_arbor', 0.76, 1, 16, 6], ['town/tea_room', 0.83, -1, 28, 14], ['decor/fountain', 0.9, 1, 22, 8],
       ['town/library', 0.96, -1, 28, 14],

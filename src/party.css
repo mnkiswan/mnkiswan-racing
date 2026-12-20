@@ -202,3 +202,5 @@
  body.touch-ui #hud:has(#banter:not([hidden])) #love-meter{visibility:hidden}
  body:not(.touch-ui) #hud :is(#banter,#choice){top:33%}
 }
+#drive-hint{position:absolute;left:50%;top:32%;transform:translateX(-50%);width:max-content;max-width:75vw;border:1px solid #ffd782;border-radius:17px;padding:7px 12px;background:#35182bee;color:#fff6d9;font:bold clamp(13px,2.2vw,18px)/1.25 system-ui;text-align:center;pointer-events:none}
+@media(max-height:460px){#drive-hint{top:25%;max-width:48vw;padding:4px 9px}}

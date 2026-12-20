@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { placeModel } from './assets.js';
-import { ROAD_WIDTH } from './track.js';
+import { ROAD_WIDTH, roadClear } from './track.js';
 import { createTerrain, pointInPoly } from './terrain.js';
 
 /**
@@ -21,7 +21,7 @@ export async function createScenery(group, track, def, quality) {
   const inLake = (x, z) => env.__lake && pointInPoly(x, z, env.__lake.poly);
   const clearOfRoad = (x, z, r) => {
     if (inWater(z, r) || inLake(x, z)) return false;
-    for (const p of track.pts) if ((p.x - x) ** 2 + (p.z - z) ** 2 < (ROAD_WIDTH / 2 + 3 + r) ** 2) return false;
+    if(!roadClear(track.pts,x,z,r,3))return false
     return colliders.every((c) => (c.x - x) ** 2 + (c.z - z) ** 2 > (c.r + r + 1) ** 2);
   };
   const atTrack = (t, side, dist) => {
@@ -36,6 +36,8 @@ export async function createScenery(group, track, def, quality) {
   })];
   for (const [path, t, side, dist, size] of def.landmarks) {
     const [x, z, face] = atTrack(t, side, dist);
+    // A rotated square can extend past its nominal half-width.
+    if(!clearOfRoad(x,z,size*Math.SQRT1_2))continue
     colliders.push({ x, z, r: size * 0.42 });
     const y = groundY(x, z) - 0.6; // sink a little so slopes don't show gaps under the walls
     jobs.push(placeModel(`models/${path}.glb`, { size }).then((m) => { if (m) { m.position.set(x, y, z); m.rotation.y = face; group.add(m); } }));
@@ -45,6 +47,7 @@ export async function createScenery(group, track, def, quality) {
     // The heart arbor includes a solid wooden swing across the driving line.
     if(path==='decor/heart_arbor') continue
     const i = Math.floor(t * track.N) % track.N, p = track.pts[i], n = track.normals[i];
+    if([-1,1].some(side=>!roadClear(track.pts,p.x+n.x*side*(ROAD_WIDTH/2+2.2),p.z+n.z*side*(ROAD_WIDTH/2+2.2),.9)))continue
     for (const side of [-1, 1]) colliders.push({ x: p.x + n.x * side * (ROAD_WIDTH / 2 + 2.2), z: p.z + n.z * side * (ROAD_WIDTH / 2 + 2.2), r: 0.9 });
     jobs.push(placeModel(`models/${path}.glb`, { size: ROAD_WIDTH + 5 }).then((m) => {
       if (!m) return; m.position.copy(p); m.rotation.y = Math.atan2(-n.z, n.x);
@@ -54,11 +57,12 @@ export async function createScenery(group, track, def, quality) {
     }));
   }
   // Island in the lake (Heart Lake).
-  if (def.island && env.__lake) {
+  if (def.island && env.__lake && roadClear(track.pts,env.__lake.cx,env.__lake.cz,def.island[1]*Math.SQRT1_2,3)) {
     const [path, size] = def.island, L = env.__lake;
     jobs.push(placeModel(`models/${path}.glb`, { size }).then((m) => { if (m) { m.position.set(L.cx, 0.45, L.cz); group.add(m); } }));
   }
   for (const [x, z] of def.boats || []) {
+    if(!roadClear(track.pts,x,z,12))continue
     const rot = rand() * 6, phase = rand() * 6;
     jobs.push(placeModel('models/props/barge.glb', { size: 16, shadows: false }).then((m) => {
       if (!m) return; m.position.set(x, -0.3, z); m.rotation.y = rot; group.add(m);
@@ -83,6 +87,7 @@ export async function createScenery(group, track, def, quality) {
   const halos = [];
   for (let k = 0; k < (def.lanterns || 0); k++) {
     const [x, z] = atTrack(k / def.lanterns, k % 2 ? 1 : -1, ROAD_WIDTH / 2 + 3);
+    if(!roadClear(track.pts,x,z,.9))continue
     const y = groundY(x, z);
     placements.push({ path: 'decor/lantern', x, y, z, rot: 0, scale: 1, opts: { height: 2.6 }, glow: true });
     colliders.push({ x, z, r: 0.6 });
@@ -160,6 +165,8 @@ function createNoteBanners(group, track, def, groundY, colliders) {
     const overhead = gates.includes(t) || index % 2 === 0;
     const offset = overhead ? 0 : ROAD_WIDTH / 2 + 5.5;
     const x = p.x - n.x * offset, z = p.z - n.z * offset;
+    if(!overhead&&!roadClear(track.pts,x,z,4.6,.6))continue
+    if(overhead&&[-1,1].some(side=>!roadClear(track.pts,x+side*n.x*7.5,z+side*n.z*7.5,.2,.6)))continue
     const g = new THREE.Group();
     g.position.set(x,overhead ? p.y : Math.max(p.y-1,groundY(x,z)),z);
     g.rotation.y = Math.atan2(-tg.x, -tg.z) - (overhead ? 0 : .6);
@@ -221,6 +228,8 @@ function buildBridges(group, track, terrain, colliders) {
     const bridge = ground < p.y - 2.2;
     if (!bridge) { onBridge = false; continue; }
     const n = track.normals[i];
+    const offset=ROAD_WIDTH/2+1.25
+    if([-1,1].some(side=>!roadClear(track.pts,p.x+side*n.x*offset,p.z+side*n.z*offset,.75,.4)))continue
     for (const side of [-1, 1]) {
       const d = ROAD_WIDTH / 2 + 1.25, x = p.x + n.x * side * d, z = p.z + n.z * side * d;
       posts.push({ x, y: p.y, z, i }); colliders.push({ x, z, r: 0.75 });

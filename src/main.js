@@ -7,7 +7,7 @@ import {driver,stats,saveDriver,logRun} from './rewards.js'
 import {points,mission} from './cup.js'
 import {submitCup} from './hearts.js'
 import {routes} from './progress.js'
-import {trackEvent} from './events.js'
+import {trackEvent,progression,frameSampler} from './events.js'
 import {home,mergeHome,plant,rememberRace,clearDuo,look,canTravel,finishDate,betweenRaces,dance,trailColor} from './rewards.js'
 import {dress} from './trim.js'
 import {addHearts} from './hearts.js';
@@ -192,6 +192,36 @@ const state = {
   startAt: 0, finishTime: null, wantRematch: { me: false, them: false },
 };
 let net = null, finale = null;
+const funnel=progression(),sampleFrames=frameSampler()
+const steerKey='mnkiswan-steering-v1'
+let needsHint=!window.saves.getItem(steerKey)
+const hint=$('#drive-hint')
+function resetSampling(){sampleFrames(0,false)}
+for(const event of ['blur','focus','hostchange','pageshow'])window.addEventListener(event,resetSampling)
+document.addEventListener('visibilitychange',resetSampling)
+window.addEventListener('pagehide',e=>{
+  resetSampling()
+  if(!e.persisted)funnel.close('page_exit')
+})
+for(const [id,choice] of Object.entries({winter:'christmas','btn-cpu':'solo',named:'host','btn-host':'private','btn-join':'join','btn-reunite':'reunite'})){
+  $('#'+id).addEventListener('click',()=>trackEvent('play_selected',{choice}))
+}
+function reportRecovery(actor,driver){
+  funnel.recovery(actor,driver.laps.lap+1,Math.max(0,Math.floor(10*driver.driving.index/world.track.N)))
+}
+function resolveLevel(){
+  if(state.finishTime===null)return
+  if(state.stopped)return funnel.close('end_early')
+  if(state.kind==='cpu-gone')return funnel.finish('finished','partner_left')
+  if(state.gameMode!=='race')return funnel.finish('finished','cooperative')
+  if(winter){
+    if(state.kind==='cpu')return funnel.finish(winter.run.points>=500+stage*150?'win':'loss','score_target')
+    if(!state.rival?.stopped&&state.rival?.finishTime==null)return funnel.finish('pending')
+    return funnel.finish(winter.run.points===partnerPoints?'tie':winter.run.points>partnerPoints?'win':'loss','duel_score')
+  }
+  funnel.finish(amAhead()?'win':'loss','finish_order')
+}
+
 
 // ---------- screens ----------
 const SCREENS = ['#menu', '#select', '#modes', '#tracks', '#lobby', '#join', '#settings', '#pause', '#results', '#loader'];
@@ -281,6 +311,8 @@ function smash(now,radius){
   if(state.kind==='online')net?.send({t:'snow',round:state.round,points:run.points})
 }
 function toMenu() {
+  funnel.close('menu')
+  hint.hidden=true
   stage=-1;winter?.dispose();winter=null
 
   particles.clear()
@@ -433,7 +465,7 @@ function resume() {
   }
   state.paused = false; show(null);
 }
-$('#switch').onclick=()=>{toMenu();purpose='cpu';showTracks()}
+$('#switch').onclick=()=>{funnel.close('switch_track');toMenu();purpose='cpu';showTracks()}
 $('#btn-pause').addEventListener('click', pause);
 $('#btn-resume').addEventListener('click', resume);
 $('#btn-restart').addEventListener('click', () => startRace(state.kind));
@@ -1015,7 +1047,10 @@ function startRace(kind) {
   $('#view-cup').hidden=kind!=='cpu'
   rememberRace(state.trackId,state.gameMode)
   input.reset();
-  trackEvent('race_started',{track:state.trackId,online:kind==='online',mode:state.gameMode,together:state.gameMode !== 'race'})
+  funnel.begin({track:state.trackId,online:kind==='online',mode:state.gameMode,together:state.gameMode!=='race',
+    christmas:!!winter,laps:state.laps,controls:touchUI?'touch':'keyboard'},needsHint)
+  hint.hidden=!needsHint
+  hint.textContent=touchUI?(settings.autoGas?'Auto gas · Tap ◀ or ▶ to steer':'Hold Gas and tap ◀ or ▶ to steer'):'Hold ↑ to drive · Steer with ← → or A / D'
   state.loveBonus='';
   state.heldHands=state.flirted=state.usedTrail=false;
   state.trim=(kind==='online'&&!state.isHost?state.hostLook:look())||'classic';
@@ -1103,6 +1138,7 @@ function finishPacket(reply){
 }
 function finish(now,stopped=false) {
   if(state.finishTime!==null)return
+  hint.hidden=true
   state.stopped=stopped
   state.confirmed=false
   $('#choice').hidden=$('#banter').hidden=true
@@ -1200,6 +1236,7 @@ $('#tab-details').onclick=()=>statsTab(true)
 function loveScore() { return Math.round(state.kind === 'online' ? (state.love + state.partnerLove) / 2 : state.love); }
 function updateResults() {
   if (state.finishTime === null) return;
+  resolveLevel()
   const me = NAME[state.myCar], r = state.rival, lines = [];
   if(!state.recorded&&r&&(state.confirmed||r.finishTime!==null)&&state.kind==='online'&&pairing&&pairing===savedPair?.id){
     state.recorded=true
@@ -1379,6 +1416,7 @@ function drawMinimap() {
 const perf = { t: 0, n: 0 };
 let last = performance.now(), sendTimer = 0, pingTimer = 0, hudTimer = 0, frames = 0, fpsTime = 0;
 renderer.setAnimationLoop((now) => {
+  sampleFrames(now,state.mode==='racing'&&!state.paused&&!current&&!document.hidden&&!window.hostPaused&&document.hasFocus())
   if(document.hidden || window.hostPaused) return;
   if(current && $(current).classList.contains("title-bg")) {last=now;return}
   const rawDt = (now - last) / 1000; last = now;
@@ -1426,7 +1464,7 @@ function raceFrame(now, dt) {
   if (state.mode === 'countdown') {
     const n = Math.ceil(left / 1000);
     if (n < state.lastBeep && n >= 1 && n <= 3) { beep(520, 0.15); state.lastBeep = n; }
-    if (left <= 0) { state.mode = 'racing'; if(winter){setItem('kiss');banner('Smash the presents! 🎁',1400)}else if(together){setItem(state.myCar==='mnki'?'smooch':'roses');banner(touchUI?'🎁 Tap your gift to share it':'🎁 Press E to share your gift',1800)}else if(state.rival)setItem(state.myCar==='mnki'?'kiss':'petals'); beep(1040, 0.35, 0.3); }
+    if (left <= 0) { state.mode = 'racing';funnel.go(); if(winter){setItem('kiss');banner('Smash the presents! 🎁',1400)}else if(together){setItem(state.myCar==='mnki'?'smooch':'roses');banner(touchUI?'🎁 Tap your gift to share it':'🎁 Press E to share your gift',1800)}else if(state.rival)setItem(state.myCar==='mnki'?'kiss':'petals'); beep(1040, 0.35, 0.3); }
   }
   const cdText = left > 0 && left < 3000 ? String(Math.ceil(left / 1000)) : left <= 0 && left > -900 ? (together ? 'GO! 💞' : 'GO!') : '';
   const cd = $('#countdown');
@@ -1440,7 +1478,13 @@ function raceFrame(now, dt) {
   const out = me.driving.update(dt, input, state.mode === 'racing');
   me.out = out;
   if(state.trackId==='dream'&&out.boostStarted)me.driving.fly()
-  if (out.stuck) { me.driving.respawn(); banner('Back on track', 900); }
+  if(state.mode==='racing'&&needsHint){
+    if(me.driving.speed>1&&(input.left||input.right)&&funnel.steer()){
+      needsHint=false;hint.hidden=true
+      window.saves.setItem(steerKey,'1').catch(()=>{})
+    }else if(now-state.startAt>6500)hint.hidden=true
+  }
+  if (out.stuck) { reportRecovery('player',me);me.driving.respawn(); banner('Back on track', 900); }
   if (out.bump > 4) { sfx('bonk', { volume: Math.min(out.bump / 20, 1) }); shake = Math.min(out.bump / 40, 0.6); }
   if(out.turbo&&state.mode==='racing')state.drifts++
   if (out.boostStarted) sfx(out.turbo === 2 ? 'coin' : 'poof', { volume: 0.7, rate: out.turbo ? 1.2 : 1 });
@@ -1451,6 +1495,7 @@ function raceFrame(now, dt) {
   if (state.mode !== 'countdown') {
     const before = me.laps.lap;
     me.laps.update(me.driving.index);
+    funnel.checkpoint(me.laps.progress()/state.laps)
     if (me.laps.lap > before) onLap(me, now);
     if (state.mode === 'racing' && me.laps.finished) {finish(now);return}
   }
@@ -1479,6 +1524,16 @@ function raceFrame(now, dt) {
       const gap = r.laps.progress() - me.laps.progress();
       if (state.gameMode==='race' && itemFx.onPetals(rc.position)) r.driving.slip(1.1);
       const rout = r.driving.update(dt, r.ai(gap, me.driving.speed), state.mode !== 'countdown' && !r.laps.finished);
+      if(state.mode==='racing'&&!r.laps.finished){
+        // Catch a CPU spinning against a barrier even if it never reports zero speed.
+        const progress=r.laps.progress()
+        if(r.watch==null || progress-r.watch>5/world.track.length){
+          r.watch=progress;r.idle=0
+        }else r.idle+=dt
+        if(rout.stuck||r.idle>5){
+          reportRecovery('cpu',r);r.driving.respawn();r.watch=null
+        }
+      }
       if(state.trackId==='dream'&&rout.boostStarted)r.driving.fly()
       if (state.mode !== 'countdown') { r.laps.update(r.driving.index); if (r.laps.finished && r.finishTime === null) { r.finishTime = now - state.startAt; updateResults(); } }
       if (state.mode === 'racing') {
@@ -1657,6 +1712,7 @@ Promise.all([carsReady,firstWorld]).then(()=>{
  pairingUI();
  document.body.classList.toggle('online',!!mp?.isSupported)
  show('#menu')
+ trackEvent('menu_ready')
  const room=mp?.launchRoomId||bridge.platform.payload
  if(mp?.isSupported && typeof room==='string' && /^[A-Z0-9]{8}$/i.test(room)){
    show('#join'); $('#join-code').value=room; joinRace(room)

@@ -3,6 +3,18 @@ import { landHeight } from './elevation.js';
 
 export const ROAD_WIDTH = 13;
 
+// Check every segment, including the closing edge and opposite sides of hairpins.
+export function roadClear(pts,x,z,radius,margin=1.25){
+  const min2=(ROAD_WIDTH/2+radius+margin)**2
+  let a=pts[pts.length-1]
+  for(const b of pts){
+    const dx=b.x-a.x,dz=b.z-a.z
+    const u=Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1)))
+    if((a.x+u*dx-x)**2+(a.z+u*dz-z)**2<min2)return false
+    a=b
+  }
+  return true
+}
 export const BOOST_LENGTH = 7;
 
 /**
@@ -56,12 +68,14 @@ export function createTrack(scene, def) {
       const turn = a.x * b.z - a.z * b.x;
       if (Math.abs(turn) < 0.12) continue;
       const side = Math.sign(turn), d = ROAD_WIDTH / 2 + 3.2;
+      if(!roadClear(pts,pts[i].x+normals[i].x*side*d,pts[i].z+normals[i].z*side*d,1.56))continue
       spots.push({ x: pts[i].x + normals[i].x * side * d, y: pts[i].y, z: pts[i].z + normals[i].z * side * d, h: Math.atan2(tangents[i].x, tangents[i].z) });
     }
     const geo = new THREE.BoxGeometry(0.35, 0.95, 3.1);
     const mat = new THREE.MeshStandardMaterial({ map: barrierTexture(def.env.barrier), roughness: 0.5 });
     const inst = new THREE.InstancedMesh(geo, mat, Math.max(1, spots.length));
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
+    inst.count=spots.length
     spots.forEach((p, i) => { inst.setMatrixAt(i, m.compose(v.set(p.x, p.y + 0.47, p.z), q.setFromAxisAngle(up, p.h), one)); barriers.push({ x: p.x, z: p.z, r: 1.0 }); });
     inst.count = spots.length; inst.castShadow = true; inst.receiveShadow = true; inst.computeBoundingSphere(); inst.userData.road = true;
     scene.add(inst);

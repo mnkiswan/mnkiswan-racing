@@ -2,7 +2,7 @@ import {visit,journalKey} from './journal.js'
 async function start(){
  await bridge.initialize()
  bridge.setGameLoadingProgress(5)
- const keys=['mnkiswan-snow-v1','mnkiswan-dialogue-v1','mnkiswan-pair-v1','mnkiswan-love-v1','mnkiswan-racing-settings','mnkiswan-racing-best',journalKey]
+ const keys=['mnkiswan-steering-v1','mnkiswan-snow-v1','mnkiswan-dialogue-v1','mnkiswan-pair-v1','mnkiswan-love-v1','mnkiswan-racing-settings','mnkiswan-racing-best',journalKey]
  const cache=new Map(), unavailable=new Set()
  const warn=()=>{document.querySelector('#save-warning').hidden=false}
  // Some hosts omit absent keys in multi-key responses. Read each independently.

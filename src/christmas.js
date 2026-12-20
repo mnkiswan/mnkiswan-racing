@@ -21,14 +21,17 @@ export function snowRun(scene,track,stage,particles){
  function part(k,geo,color,x,y,z,w,h,d,roll=0){
    parts[k].push({geo,color,local:new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(0,0,roll)),new T.Vector3(w,h,d))})
  }
- // A frosted gingerbread cottage with candy windows on both faces.
- part(0,cube,ginger,0,.91,0,2.5,1.82,2)
+ // A gingerbread cookie with icing on both faces, never a building in the lane.
+ part(0,ball,ginger,0,1.84,0,1.25,1.25,.54)
+ part(0,ball,ginger,0,1,0,.88,1.14,.48)
  for(const sign of [-1,1]){
-   part(0,cube,white,sign*.75,2.25,0,2,.28,2.5,-sign*.63)
-   part(0,cube,gold,sign*.64,1.15,0,.52,.68,2.08)
+   part(0,ball,ginger,sign*.58,1.17,0,.98,.39,.39,sign*.33)
+   part(0,ball,ginger,sign*.33,.37,0,.46,1,.43,sign*.42)
+   part(0,ball,white,sign*.21,1.94,0,.16,.16,.57)
  }
- part(0,cube,red,0,.56,0,.56,1.12,2.1)
- part(0,cube,ginger,0,1.9,0,1.4,1.4,1.92,.785)
+ part(0,ball,white,0,1.65,0,.39,.11,.56)
+ part(0,ball,red,0,1.15,0,.21,.21,.52)
+ part(0,ball,gold,0,.84,0,.18,.18,.51)
  // Snowman
  part(1,ball,white,0,.83,0,1.9,1.85,1.9)
  part(1,ball,white,0,2,0,1.38,1.38,1.38)
