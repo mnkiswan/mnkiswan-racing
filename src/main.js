@@ -231,6 +231,7 @@ const SCREENS = ['#menu', '#select', '#modes', '#tracks', '#lobby', '#join', '#s
 let current = '#menu', settingsReturn = '#menu';
 function show(id) {
   wake();current = id;
+  queueMicrotask(syncIdle)
   pauseMusic(id==='#pause'||(id==='#settings'&&settingsReturn==='#pause'))
   for (const s of SCREENS) $(s).classList.toggle('hidden', s !== id);
   const inGame = id === null || id === '#pause' || (id === '#settings' && settingsReturn === '#pause');
@@ -315,6 +316,7 @@ function smash(now,radius){
   if(state.kind==='online')net?.send({t:'snow',round:state.round,points:run.points})
 }
 function toMenu() {
+  leaveIdle()
   clearSolo()
   funnel.close('menu')
   hint.hidden=true
@@ -576,8 +578,29 @@ $('#forget-pair').onclick=async()=>{
 };
 let publicRace=false,scanId=0
 const nickname=s=>typeof s==='string'?s.replace(/[^\p{L}\p{M}\p{N} _-]/gu,'').trim().slice(0,18):''
+function trackPicker(next,initial,prefix=''){
+  function choose(id){
+    next.value=id
+    next.innerHTML=poster(id)+'<span>'+prefix+TRACKS[id].name+'</span>'
+    $('#places').close()
+  }
+  choose(initial)
+  next.onclick=()=>{
+    const grid=$('#postcards')
+    grid.replaceChildren()
+    for(const id of TRACK_IDS.filter(id=>canTravel(id)||id===initial)){
+      const card=document.createElement('button')
+      card.innerHTML=poster(id)+'<span>'+TRACKS[id].name+'</span>'
+      card.classList.toggle('picked',id===next.value)
+      card.onclick=()=>choose(id)
+      grid.append(card)
+    }
+    $('#places').showModal()
+  }
+  $('#close-places').onclick=()=>$('#places').close()
+}
 $('#named').onclick=()=>{stage=-1;
-  $('#public-track').replaceChildren(...TRACK_IDS.filter(id=>canTravel(id)).map(id=>new Option(TRACKS[id].name,id)))
+  trackPicker($('#public-track'),'blossom')
   $('#name-box').showModal()
   $('#nickname').focus()
 }
@@ -599,18 +622,18 @@ $('#open-room').onclick=()=>{
 async function refreshHosts(){
   const n=++scanId,list=$('#host-list'),seen=new Set()
   const active=()=>n===scanId&&current==='#join'&&state.mode!=='lobby'
-  list.textContent='Looking for hosts…'
+  list.textContent='Looking for racers…'
   try{
     await browseRooms(active,rooms=>{
       for(const {properties:p} of rooms){
         const id=p?.joinCode
         const name=nickname(p?.name)
-        if(!name||seen.has(id)||!/^[A-Z0-9]{8}$/.test(id)||!Object.hasOwn(TRACKS,p.track))continue
+        if(!p?.inviteOnly||id===idleCode||!name||seen.has(id)||!/^[A-Z0-9]{8}$/.test(id)||!Object.hasOwn(TRACKS,p.track))continue
         if(!seen.size)list.replaceChildren()
         seen.add(id)
         const b=document.createElement('button')
         const detail=document.createElement('small')
-        detail.textContent=(p.live?'🟢 Join now · ':'')+(p.event?'Christmas · ':'')+TRACKS[p.track].name+' · '+modeName(p.mode)+' · '+id.slice(-3)
+        detail.textContent=(p.idle?'Online · Available':(p.live?'Solo · ':'')+TRACKS[p.track].name)+'  ·  Invite 💌'
         const label=document.createElement('span')
         label.textContent=name
         label.append(detail)
@@ -618,9 +641,9 @@ async function refreshHosts(){
         b.onclick=()=>joinRace(id,true)
         list.append(b)
       }
-    })
-    if(active()&&!seen.size)list.textContent='No open rides yet. Invite a friend or refresh.'
-  }catch{if(active())list.textContent='Could not load hosts. Tap refresh to try again.'}
+    },bridge.multiplayer,!!idle)
+    if(active()&&!seen.size)list.textContent='No available racers yet. Invite a friend or refresh.'
+  }catch{if(active())list.textContent='Could not load racers. Tap refresh to try again.'}
 }
 $('#refresh-rooms').onclick=refreshHosts
 setInterval(()=>{if(current==='#join'&&state.mode!=='lobby'&&!document.hidden&&!$('#host-list').textContent.startsWith('Looking'))refreshHosts()},8000)
@@ -658,13 +681,75 @@ $('#btn-reunite').onclick=async()=>{
 const openKey='mnkiswan-public-ride'
 const alias=['Peach','Rose','Moon','Swift','Cherry','Sunny'][Math.floor(Math.random()*6)]+' '+(1000+crypto.getRandomValues(new Uint16Array(1))[0]%9000)
 const openRide=$('#solo-open')
+$('#solo-switch').lastChild.textContent=' '+alias+' · Allow invites'
 openRide.checked=window.saves.getItem(openKey)!=='off'
-openRide.onchange=()=>window.saves.setItem(openKey,openRide.checked?'on':'off').catch(()=>{})
+openRide.onchange=()=>{syncIdle();window.saves.setItem(openKey,openRide.checked?'on':'off').catch(()=>{})}
+let idle=null,idleCode='',offerTimer,inviting=false,heldRace=false
+const offer=$('#offer')
+function clearOffer(){
+  clearTimeout(offerTimer)
+  offer.close()
+  if(heldRace){heldRace=false;if(current==='#pause'&&state.paused)resume()}
+  inviting=false
+}
+function leaveIdle(){
+  if(!idle)return
+  idle.close()
+  if(net===idle)net=null
+  idle=null;idleCode=''
+  clearOffer()
+}
+function syncIdle(){
+  if(!bridge.multiplayer?.isSupported||!openRide.checked||state.mode!=='menu'||!['#menu','#join'].includes(current)){
+    leaveIdle()
+    return
+  }
+  if(net||idle||document.hidden)return
+  makeNet()
+  const session=idle=net
+  session.host({name:alias,idle:true,track:'blossom',mode:'race'}).then(code=>{
+    if(idle===session&&code)idleCode=code
+  })
+}
+setInterval(syncIdle,10000)
+document.addEventListener('visibilitychange',syncIdle)
+function requestRace(name,setup){
+  const session=net,atHome=session===idle
+  inviting=true
+  if(!atHome&&state.kind==='cpu'&&!state.paused&&current===null){pause();heldRace=state.paused}
+  const racer=nickname(name)||'A racer'
+  offer.querySelector('p').textContent=racer+(atHome?' invited you to Cherry Blossom Lane · 1 lap':' would like to join this lap.')
+  function decline(){
+    if(net!==session||!inviting)return
+    session.send({t:'declined'})
+    clearOffer()
+    session.close();net=null
+    if(atHome){idle=null;idleCode='';syncIdle()}
+    else{clearSolo();listSolo()}
+  }
+  $('#no-ride').onclick=decline
+  offer.oncancel=e=>{e.preventDefault();decline()}
+  $('#yes-ride').onclick=()=>{
+    if(net!==session||!inviting)return
+    clearOffer()
+    if(atHome){
+      for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close()
+      idle=null;idleCode='';stage=-1;publicRace=true;pairing=null;returning=false
+      Object.assign(state,{kind:'online',mode:'lobby',isHost:true,myCar:'mnki',trackId:'blossom',laps:1,gameMode:'race'})
+      show('#join')
+      $('#join-status').textContent='Invite accepted · Loading race…'
+    }
+    setup()
+  }
+  offer.showModal()
+  offerTimer=setTimeout(decline,20000)
+}
+
 let soloCode='',waitingGuest=false,liveRide=false
 function clearSolo(){
   soloCode='';waitingGuest=false;liveRide=false
   $('#invite-live').hidden=true
-  if(state.kind==='cpu'){net?.close();net=null}
+  if(state.kind==='cpu'){clearOffer();net?.close();net=null}
 }
 function listSolo(){
   if(!bridge.multiplayer?.isSupported||!openRide.checked||state.kind!=='cpu')return
@@ -727,17 +812,40 @@ function enterRide(m){
 }
 
 function makeNet() {
+  leaveIdle()
   net = createNet({
+    alias,
     matchRole:host=>{state.isHost=host},
-    onOpen: () => {
+    onOpen: name => {
+      const setup=()=>{
       if(!state.isHost)return;
       pairRegion=bridge.multiplayer.region||null;
-      net.send({ t: 'setup', stage, listed:publicRace, hostCar: state.myCar, pair:pairing, region:pairRegion, look:look(), track: state.trackId, laps: state.laps, mode: state.gameMode, note: publicRace?'':myNote() }); },
-    onMessage: handleMessage,
+      net.send({ t: 'setup', stage, listed:publicRace, hostCar: state.myCar, pair:pairing, region:pairRegion, look:look(), track: state.trackId, laps: state.laps, mode: state.gameMode, note: publicRace?'':myNote() })
+      }
+      if(net===idle||publicRace)requestRace(name,setup)
+      else setup()
+    },
+    onMessage: packet=>{
+      if(inviting||idle)return
+      if(packet.t==='declined'&&!state.isHost&&state.mode==='lobby'){
+        net.close();net=null;state.mode='menu'
+        $('#join-status').textContent='Invite declined or expired'
+        syncIdle();refreshHosts()
+        return
+      }
+      handleMessage(packet)
+    },
     onClose: (reason) => {
-      if (state.mode === 'menu') return;
-      net=null;
-      if(state.kind==='cpu'){clearSolo();return}
+      clearOffer()
+      if(idle){idle=null;idleCode='';net=null;return}
+      if (state.mode === 'menu') return
+      net=null
+      if(state.kind==='cpu'){
+        const relist=!!soloCode
+        clearSolo()
+        if(relist&&['racing','countdown'].includes(state.mode))listSolo()
+        return
+      }
       if(state.finishTime!==null&&['done','finale'].includes(state.mode)){
         $('#btn-rematch').disabled=true;$('#result-status').textContent='Partner left · Return to menu'
         return
@@ -786,7 +894,7 @@ async function hostRace(name) {
   publicRace=!!name
   if(publicRace){
     $('#room-title').textContent=name
-    $('#room-help').textContent='Your partner can tap Find a host, then your nickname. Anyone can join this room.'
+    $('#room-help').textContent='Choose Online racers and tap your nickname to send an invitation.'
     $('#btn-copy').classList.add('hidden')
     $('#room-code').classList.add('hidden')
   }
@@ -842,8 +950,14 @@ function joinRace(code,listed=false) {
   if (!/^[A-Z0-9]{8}$/.test(code)) { $('#join-status').textContent = 'Enter all 8 characters.'; return; }
   returning=false;pairing=null;publicRace=listed;
   state.isHost = false; state.kind = 'online'; state.mode = 'lobby';
-  $('#join-status').textContent = 'Connecting…';
-  makeNet(); net.join(code);
+  $('#join-status').textContent = listed?'Invite sent · Waiting for acceptance…':'Connecting…';
+  makeNet(); const sent=net
+  sent.join(code)
+  if(listed)setTimeout(()=>{
+    if(net===sent&&state.mode==='lobby'&&$('#join-status').textContent.startsWith('Invite sent')){
+      toMenu();toast('Invite expired')
+    }
+  },30000)
 }
 $('#btn-join-go').addEventListener('click', () => joinRace($('#join-code').value));
 $('#join-code').addEventListener('input',e=>{
@@ -1136,7 +1250,7 @@ $('#end-now').onclick=()=>{
   if(state.second&&state.mode==='racing')finish(performance.now(),true)
 }
 function startRace(kind) {
-  clearSolo();state.partialLap=false;state.dropIn=false
+  clearSolo();state.cooldown=0;state.partialLap=false;state.dropIn=false
   winter?.dispose()
   winter=stage>=0?snowRun(scene,world.track,stage,particles):null
   partnerPoints=0
@@ -1157,7 +1271,7 @@ function startRace(kind) {
   input.reset();
   funnel.begin({track:state.trackId,online:kind==='online',mode:state.gameMode,together:state.gameMode!=='race',
     christmas:!!winter,laps:state.laps,controls:touchUI?'touch':'keyboard'},needsHint)
-  hint.hidden=!needsHint
+  hint.hidden=true
   hint.textContent=touchUI?(settings.autoGas?'Auto gas · Tap ◀ or ▶ to steer':'Hold Gas and tap ◀ or ▶ to steer'):'Hold ↑ to drive · Steer with ← → or A / D'
   state.loveBonus='';
   state.heldHands=state.flirted=state.usedTrail=false;
@@ -1210,8 +1324,7 @@ function startRace(kind) {
   const next=$('#next-place')
   next.classList.toggle('hidden',!!winter||kind!=='online'||!state.isHost)
   next.disabled=false
-  next.replaceChildren(...TRACK_IDS.filter(id=>canTravel(id)||id===state.trackId).map(id=>new Option('Next · '+TRACKS[id].name,id)))
-  next.value=state.trackId
+  trackPicker(next,state.trackId,"Next · ")
   $('#btn-change-track').classList.toggle('hidden', kind === 'online');
   $('#btn-change-track').textContent=winter?'Next stop':'Track'
   const def = TRACKS[state.trackId];
@@ -1303,7 +1416,7 @@ async function startFinale() {
   }
   $('#hud').classList.add('hidden')
   stopEngines()
-  await raceTour(world.track,TRACKS[state.trackId].name,finishers)
+  await raceTour(world.track,TRACKS[state.trackId].name,finishers,scene,renderer)
   // The CPU stops when the finale starts: estimate its finish from its pace so far.
   const r = state.rival;
   if (r?.laps && r.finishTime === null) {
@@ -1596,7 +1709,17 @@ function raceFrame(now, dt) {
   const cd = $('#countdown');
   if (cd.textContent !== cdText) { cd.textContent = cdText; cd.classList.remove('pop'); void cd.offsetWidth; if (cdText) cd.classList.add('pop'); }
 
+  world.scenery.wave((now-state.startAt)/1000)
   if(waitingGuest)takeSeat()
+  if(input.turbo && state.mode==='racing' && !state.cooldown){
+    me.driving.boost(1.35)
+    state.cooldown=10
+  }
+  input.turbo=false
+  state.cooldown=Math.max(0,state.cooldown-dt)
+  const boost=$('#turbo'),caption=state.cooldown?'⚡ '+Math.ceil(state.cooldown)+'s':'⚡ Boost'
+  if(boost.textContent!==caption){boost.textContent=caption;boost.classList.toggle('cool',!!state.cooldown)}
+
   // --- our car ---
   if (touchUI && settings.autoGas) input.up = state.mode === 'racing' && !input.down; // phones: gas is automatic
   if (input.respawn) { input.respawn = false; if (state.mode === 'racing') me.driving.respawn(); }
@@ -1606,6 +1729,7 @@ function raceFrame(now, dt) {
   me.out = out;
   if(state.trackId==='dream'&&out.boostStarted)me.driving.fly()
   if(state.mode==='racing'&&needsHint){
+    hint.hidden=now-state.startAt<1300||now-state.startAt>6500
     if(me.driving.speed>1&&(input.left||input.right)&&funnel.steer()){
       needsHint=false;hint.hidden=true
       window.saves.setItem(steerKey,'1').catch(()=>{})

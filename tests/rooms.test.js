@@ -23,5 +23,22 @@ test('only named hosts create listed rooms',async()=>{
     await net.host(info)
     net.close()
   }
-  assert.deepEqual(requests,[{maxPlayers:2},{maxPlayers:2,isVisible:true,filter:{namedRace:1},properties:listing}])
+  assert.deepEqual(requests,[{maxPlayers:2},{maxPlayers:2,isVisible:true,filter:{namedRace:1},properties:{...listing,inviteOnly:true}}])
+})
+
+test('presence scans stay in the current region while waiting for invitations',async()=>{
+  const mp={region:'eu',getRooms:async()=>['available']}
+  const out=[]
+  await browseRooms(()=>true,rooms=>out.push(...rooms),mp,true)
+  assert.deepEqual(out,['available'])
+})
+test('an invitation carries only the racing alias and opens once',async()=>{
+  globalThis.bridge={EVENT_NAME:{MULTIPLAYER_MESSAGE_RECEIVED:'msg'}}
+  const callbacks={},names=[]
+  const mp={on:(k,f)=>callbacks[k]=f,off(){},setRoomOpen(){},leaveRoom(){},createRoom:async()=> 'ABCDE123'}
+  const net=createNet({onOpen:name=>names.push(name)},mp)
+  await net.host()
+  for(let i=0;i<2;i++)callbacks.msg({type:'date-v1',data:{t:'hello',name:'Rose 1180'}})
+  assert.deepEqual(names,['Rose 1180'])
+  net.close()
 })

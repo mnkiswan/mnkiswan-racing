@@ -1,3 +1,4 @@
+import {starters} from './starters.js'
 import * as THREE from 'three';
 import { placeModel } from './assets.js';
 import { ROAD_WIDTH, roadClear } from './track.js';
@@ -30,8 +31,10 @@ export async function createScenery(group, track, def, quality) {
   };
 
   // Landmarks and the start arch: unique, added as normal objects.
+  let wave=()=>{}
   const jobs = [placeModel('models/town/festival_arch.glb', { size: ROAD_WIDTH + 6 }).then((m) => {
     if (!m) return;
+    wave=starters(m);wave(2)
     m.position.copy(track.pts[0]); m.rotation.y = Math.atan2(-track.normals[0].z, track.normals[0].x); group.add(m);
   })];
   for (const [path, t, side, dist, size] of def.landmarks) {
@@ -115,7 +118,7 @@ export async function createScenery(group, track, def, quality) {
   }
   const banners = createNoteBanners(group, track, def, groundY, colliders);
   await Promise.all(jobs);
-  return { colliders, update: (t) => { for (const f of animated) f(t); }, setNotes: banners.setNotes };
+  return { wave, colliders, update: (t) => { for (const f of animated) f(t); }, setNotes: banners.setNotes };
 }
 
 /**

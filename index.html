@@ -24,11 +24,11 @@
       <h1 class="logo">MNKISWAN <span>a love race</span></h1>
       <p class="couple-line" id="couple-line">Mnki ♥ Swan</p>
     </div>
-    <div class="panel menu-panel"><span class="version">v1.13.0</span>
+    <div class="panel menu-panel"><span class="version">v1.14.0</span>
       <button id="gift-box" hidden><span>🎁</span><strong></strong></button><div id="gift-note" role="status" hidden></div>
       <button id="winter">🎄 Christmas Chaos <small>Smash &amp; score →</small></button>
       <button id="tracker" aria-haspopup="dialog"><b id="my-level"></b><span class="progress-copy"><span id="my-next"></span><span class="steps" id="home-xp" role="img"></span></span><strong id="my-hearts"></strong><span aria-hidden="true">›</span></button>
-      <label id="solo-switch"><input type="checkbox" id="solo-open"> List my solo rides · Anyone can join</label>
+      <label id="solo-switch"><input type="checkbox" id="solo-open"> Online · Allow race invites</label>
       <button class="big hidden" id="btn-reunite" data-sfx>💞 Race together again</button>
       <div class="row">
         <button class="big" id="named">Host by name</button>
@@ -142,10 +142,10 @@
   <dialog id="name-box">
     <div id="name-form">
       <h2>Host by name</h2><div class="duet-art"></div>
-      <p>Anyone can tap your nickname to race. Use a nickname you’re happy to share.</p>
+      <p>Racers can invite you by nickname. Use a nickname you’re happy to share.</p>
       <input id="nickname" required maxlength="18" autocomplete="off" enterkeyhint="go" placeholder="Your nickname" aria-label="Public nickname">
       <select id="public-mode" aria-label="Game mode"><option value="race">Love Race</option><option value="together">Together</option><option value="ribbon">Love Ribbon</option></select>
-      <select id="public-track" aria-label="Track"></select>
+      <button id="public-track" aria-label="Choose track"></button>
       <button type="button" id="open-room">Open room ♥</button>
       <button type="button" id="close-name">Back</button>
     </div>
@@ -224,6 +224,8 @@
 
   <dialog id="souvenir" aria-label="Race card"><button type="button" id="dismiss" aria-label="Close race card">✕</button><canvas hidden width="900" height="750" id="print"></canvas><img id="snapshot" alt="Our race postcard"><small id="card-help"></small><textarea id="copy-card" readonly aria-label="Race results"></textarea><div class="card-actions"><button type="button" id="send-card">Share</button><button type="button" id="challenge">Challenge another couple</button><button type="button" id="close-card">Close</button></div></dialog>
   <!-- Finale overlay (results + memory) -->
+  <dialog id="places"><h2>Next destination</h2><div id="postcards"></div><button id="close-places">Cancel</button></dialog>
+  <dialog id="offer"><h2>Race together?</h2><p></p><button id="yes-ride">Accept</button> <button id="no-ride">Decline</button></dialog>
   <div id="flyover" hidden><canvas width="960" height="600"></canvas><strong></strong><span></span><button id="skip-map">Celebration →</button></div>
   <section id="results" class="screen finale hidden">
     <div id="party">
@@ -243,7 +245,7 @@
       </div>
       <div id="payout" role="status"></div>
       <div class="row">
-        <button class="big alt" id="btn-rematch" data-sfx>Race again</button><select id="next-place" aria-label="Next online track"></select><button id="btn-change-track" data-sfx>Track</button>
+        <button class="big alt" id="btn-rematch" data-sfx>Race again</button><button id="next-place" aria-label="Choose next track"></button><button id="btn-change-track" data-sfx>Track</button>
         <button id="btn-menu" data-sfx>Menu</button>
       </div>
       <div class="row">
@@ -283,7 +285,7 @@
     </div>
     <div id="love-meter" class="hidden"><div class="love-fill" id="love-fill"></div><span id="love-text">💞 0%</span><em id="love-bonus"></em></div>
     <button id="item-slot" class="hidden" data-touch="item" aria-label="Use power-up"><span id="item-icon"></span><small id="item-key">E</small></button>
-    <div id="social">
+    <button id="turbo" data-touch="turbo" title="Boost (B)">⚡ Boost</button><div id="social">
       <button id="send-love" aria-label="Send a flying kiss and light up your next boost trail" title="Send a kiss · Hearts glow during boost">💗</button>
       <button id="btn-radio" title="Radio (M) — changes for both of you">📻</button>
       <button id="btn-honk" title="Honk (H)">📯</button>

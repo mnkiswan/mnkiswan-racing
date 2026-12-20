@@ -1,7 +1,7 @@
 // Bridge has one room per browser. Serialize transitions so a cancelled join
 // cannot remove a newer session when its promise eventually settles.
 let pending = Promise.resolve()
-export function createNet({onOpen,onMessage,onClose,matchRole}, mp=bridge.multiplayer) {
+export function createNet({onOpen,onMessage,onClose,matchRole,alias}, mp=bridge.multiplayer) {
   const events=bridge.EVENT_NAME
   let active=true, entered=false, paired=false, host=false
   const listeners=[]
@@ -36,8 +36,8 @@ export function createNet({onOpen,onMessage,onClose,matchRole}, mp=bridge.multip
           if(match && data.pair!==match){end('Could not confirm this partner.');return}
           paired=true
           mp.setRoomOpen(false)
-          onOpen()
-        } else if(data.t!=='hello') onMessage(data)
+          onOpen(data.name)
+        } else if(data.t!=='hello'&&(!host||paired)) onMessage(data)
       })
       let id
       if(match){
@@ -46,12 +46,12 @@ export function createNet({onOpen,onMessage,onClose,matchRole}, mp=bridge.multip
         if(!active)return
         id=await mp.joinOrCreateRoom({maxPlayers:2,filter:{dateV1:match}})
         host=mp.isHost
-      } else id=host ? await mp.createRoom({maxPlayers:2,...(listing?{isVisible:true,filter:{namedRace:1},properties:listing}:{})}) : await mp.joinRoom(code)
+      } else id=host ? await mp.createRoom({maxPlayers:2,...(listing?{isVisible:true,filter:{namedRace:1},properties:{...listing,inviteOnly:true}}:{})}) : await mp.joinRoom(code)
       if(!active){await mp.leaveRoom();return}
       entered=true
       if(listing)mp.setRoomProperties({joinCode:id})
       if(match)matchRole(host)
-      if(!host)send(match?{t:'hello',pair:match}:{t:'hello'})
+      if(!host)send(match?{t:'hello',pair:match}:{t:'hello',name:alias})
       return id
     }).catch(e=>end(e.code==='MULTIPLAYER_ROOM_FULL'?'Room full.':host?'Playgama could not open the room. Check your connection and retry. '+(e?.code||''):'Could not join. Check the code and try again.'))
     return pending
@@ -60,10 +60,10 @@ export function createNet({onOpen,onMessage,onClose,matchRole}, mp=bridge.multip
 }
 
 // Bridge uses one selected region per browser. Serialize scans with room changes.
-export function browseRooms(active,append,mp=bridge.multiplayer){
+export function browseRooms(active,append,mp=bridge.multiplayer,local=false){
   const scan=pending.then(async()=>{
     if(!active())return
-    const regions=await mp.getRegions()
+    const regions=local?[]:await mp.getRegions()
     const home=mp.region
     let successes=0
     try{

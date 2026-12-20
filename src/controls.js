@@ -1,10 +1,10 @@
 // Each player drives their own car on their own device, so both WASD and arrows work.
 const MAP = {
-  KeyV: 'rear', KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down',
+  KeyB:'turbo', KeyV: 'rear', KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down',
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'brake', KeyR: 'respawn', KeyE: 'item', ShiftLeft: 'item', ShiftRight: 'item',
 };
 // One-shot actions stay "pressed" until the game uses them, so a quick tap is never missed.
-const LATCH = new Set(['item', 'respawn']);
+const LATCH = new Set(['item', 'respawn','turbo']);
 
 export const isTouch = () => matchMedia('(any-pointer: coarse)').matches || navigator.maxTouchPoints>0;
 
@@ -52,7 +52,7 @@ export function createControls() {
   };
   input.reset = () => {
     active.clear(); tap = null; input.axis = null;
-    input.respawn = input.item = false;
+    input.turbo = input.respawn = input.item = false;
     sync();
   };
   addEventListener('keydown',e=>{
