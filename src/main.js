@@ -1092,7 +1092,7 @@ async function handleMessage(m) {
     case 'switch':
       if(state.isHost||!state.wantRematch.me||state.mode!=='finale'||!Object.hasOwn(TRACKS,m.track))return
       state.trackId=m.track
-      state.mode='lobby';endFinale();loader('Next stop · '+TRACKS[m.track].name)
+      state.mode='lobby';endFinale();loader('Next Date · '+TRACKS[m.track].name)
       await loadWorld(m.track)
       if(net===session)net.send({t:'ready',canRemember:!!pairing,garden:returning&&pairing&&pairing===savedPair?.id?home():null,note:publicRace?'':myNote()})
       break
@@ -1544,7 +1544,7 @@ function nextStop(){
   const currentIndex=TRACK_IDS.indexOf(state.trackId)
   const id=winter?stageNext[0]:TRACK_IDS.slice(currentIndex+1).concat(TRACK_IDS.slice(0,currentIndex)).find(id=>canTravel(id))
   button.classList.toggle('hidden',!id)
-  if(id)ticket(button,id,'Next stop',winter?stageNext[1]:TRACKS[id].name)
+  if(id)ticket(button,id,'Next Date',winter?stageNext[1]:TRACKS[id].name)
 }
 $('#next-stop').onclick=()=>{
   const id=$('#next-stop').value
@@ -1562,7 +1562,7 @@ function beginRematch() {
   const id=$('#next-place').value
   if(id!==state.trackId && canTravel(id)){
     state.trackId=id
-    state.mode='lobby';endFinale();loader('Next stop · '+TRACKS[id].name)
+    state.mode='lobby';endFinale();loader('Next Date · '+TRACKS[id].name)
     net.send({t:'switch',track:id})
     loadWorld(id)
     return

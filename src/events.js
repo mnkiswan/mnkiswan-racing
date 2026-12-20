@@ -1,7 +1,7 @@
 // Record game actions only. Do not include room codes, names, dates or notes.
 export function trackEvent(name,fields={}){
   try{
-    bridge.analytics?.send(name,{...fields,build_version:'1.14.3'})?.catch?.(()=>{})
+    bridge.analytics?.send(name,{...fields,build_version:'1.14.4'})?.catch?.(()=>{})
   }catch{}
 }
 
