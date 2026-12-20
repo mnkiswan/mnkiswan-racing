@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { landHeight } from './elevation.js';
 
-export const ROAD_WIDTH = 13;
+export const ROAD_WIDTH = 17;
 
 // Check every segment, including the closing edge and opposite sides of hairpins.
 export function roadClear(pts,x,z,radius,margin=1.25){

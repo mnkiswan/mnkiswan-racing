@@ -28,6 +28,12 @@ export function createLapCounter(N, LAPS = 3) {
       // Sitting on the grid behind the line (end of the loop) counts as the start, not a full lap.
       return lap + (f > 0.9 && passed.size === 0 ? f - 1 : f);
     },
+    snapshot(){return {lap,last,passed:[...passed]}},
+    restore(s){
+      if(!s||!Number.isInteger(s.lap)||s.lap<0||s.lap>=LAPS||!Number.isInteger(s.last)||s.last< -1||s.last>=N||!Array.isArray(s.passed))return false
+      lap=s.lap;last=s.last;passed=new Set(CHECKPOINTS.filter(c=>s.passed.includes(c)));finished=false
+      return true
+    },
     reset() { lap = 0; last = -1; passed = new Set(); finished = false; },
   };
 }

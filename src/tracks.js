@@ -226,4 +226,15 @@ for(const [id,base,name,blurb,env,points] of [
   ['poland','lanterns','Poland · Winter Romance','Watch for ice on the long bends.',{...TRACKS.lanterns.env,ground:0xbbe8fa,petals:0xffffff,road:'#97bcdf',patch:[0xeefaff,.5],kerb:['#fe3256','#ffffff']},[[0,98],[166,105],[114,39],[165,-83],[42,-155],[18,-43],[-63,-85],[-155,-64],[-76,24],[-148,115]]],
   ['dream','aurora','Dreamland','Catch a boost to fly above the rainbow.',{...TRACKS.aurora.env,road:'rainbow',petals:0xff91dc,fog:0x8248bd},[[0,110],[140,117],[174,15],[62,-40],[96,-140],[0,-90],[-96,-140],[-62,-40],[-174,15],[-140,117]]]
 ])TRACKS[id]={...TRACKS[base],id,name,blurb,env,points,boosts:[.1,.37,.6,.86]}
+// Scale the whole landscape with the road so water and bridges stay aligned.
+for(const [route,def] of Object.entries(TRACKS)){
+  const factor=['pass','coast'].includes(route)?1.24:1.65
+  const scale=([x,z])=>[x*factor,z*factor]
+  def.points=def.points.map(scale)
+  if(def.boats)def.boats=def.boats.map(scale)
+  const env=def.env={...def.env}
+  for(const k of ['water','sand'])if(env[k])env[k]={...env[k],z:env[k].z*factor}
+  if(env.river)env.river={...env.river,points:env.river.points.map(scale)}
+  if(env.lake)env.lake={...env.lake,center:scale(env.lake.center)}
+}
 export const TRACK_IDS = Object.keys(TRACKS);

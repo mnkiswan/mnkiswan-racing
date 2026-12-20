@@ -2,6 +2,9 @@ export const key = 'mnkiswan-love-v1'
 export const today = () => Math.floor(Date.now()/86400000)
 export const gifts = [5,8,10,12,15,20,35]
 export const styles = {
+  ruby:['Ruby crown',60,0xff3464],
+  comet:['Twin comets',85,0x31ede2],
+  dawn:['Sunrise halo',110,0xffaf56],
   classic: ['Classic',0,0xff6099],
   mint: ['Mint comet',15,0x36ead6],
   sunset: ['Sunset sparks',30,0xffad39],

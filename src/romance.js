@@ -26,7 +26,7 @@ function rose(){
   return new THREE.ExtrudeGeometry(flower,{depth:.1,bevelSegments:1,bevelThickness:.05,bevelSize:.05})
 }
 export const ITEMS = {
-  broken:{icon:'💔',name:'Reverse steering · 1s'},
+
   smooch:{icon:'💋',name:'Kiss boost for your partner'},
   wings:{icon:'🦋',name:'Butterfly flight'},
   roses:{icon:'🌹',name:'Rose trail · collect the hearts'},
@@ -312,7 +312,7 @@ export function createAmbience(scene) {
 export function rollItem(ahead,mode='race') {
   if(mode==='together')return Math.random()<.5?'smooch':'roses'
   if(mode==='ribbon')return ['smooch','wings','roses','magnet','shield'][Math.floor(Math.random()*5)]
-  if(mode==='race'&&Math.random()<.08)return 'broken'
+
   const table = ahead ? [['petals', 40], ['kiss', 35], ['cupid', 15], ['hug', 10]] : [['cupid', 30], ['hug', 30], ['kiss', 30], ['petals', 10]];
   let r = Math.random() * 100;
   for (const [k, w] of table) { if ((r -= w) < 0) return k; }

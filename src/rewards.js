@@ -126,6 +126,18 @@ function refresh(){
     return b
   }))
   $('#extras').replaceChildren()
+  const shelf=$('#extras')
+  if(!p.welcomeKarts)shelf.append(button('🎁 Open gift · Ruby crown',()=>{
+    p.welcomeKarts=true
+    if(!p.owned.includes('ruby'))p.owned.push('ruby')
+    p.style='ruby';save();duet('finish');status.textContent='Ruby crown equipped!'
+  }))
+  for(const id of ['comet','dawn']){
+    const [name,cost]=styles[id],owned=p.owned.includes(id)
+    shelf.append(button(name+' · '+(p.style===id?'On':owned?'Wear':cost+' ♥'),()=>{
+      if(equip(p,id)){save();duet('heart');status.textContent=name+' equipped!'}
+    },p.style===id||(!owned&&p.wallet<cost)))
+  }
   if(ad.isRewardedSupported && !p.owned.includes("mint"))$("#extras").append(button("Watch ad · Mint comet",()=>reward("mint_trail",()=>{p.owned.push("mint");p.style="mint";status.textContent="Mint comet equipped!"})))
   if(ad.isRewardedSupported && p.mystery!==day)$('#extras').append(button('Watch ad · Mystery gift (5–15 ♥)',()=>reward('daily_gift',()=>{
     const n=5+Math.floor(Math.random()*11);p.wallet+=n;p.mystery=day;status.textContent='You got '+n+' ♥!'

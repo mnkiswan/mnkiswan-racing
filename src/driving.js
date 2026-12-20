@@ -11,7 +11,7 @@ const GRIP = 11, DRIFT_GRIP = 3.4, GRASS_GRIP = 5;
  * so the handbrake breaks grip into a drift. Holding a drift charges a mini-turbo.
  */
 export function createDriving(car, track, colliders) {
-  let reverse=0, shield=0, flight=0;
+  let shield=0, flight=0;
   let vx = 0, vz = 0, steer = 0, index = -1;
   let drifting = false, driftCharge = 0, boostTime = 0, stuckTime = 0, prevFwd = 0;
   let spinTime = 0, slipTime = 0, pullTime = 0, pullX = 0, pullZ = 0, slipstream = 0;
@@ -32,8 +32,8 @@ export function createDriving(car, track, colliders) {
 
     const up = enabled && input.up, down = enabled && input.down, hand = enabled && input.brake;
     const want = enabled ? (input.sampleTurn?.() ?? input.axis ?? ((input.left ? 1 : 0) - (input.right ? 1 : 0))) : 0;
-    reverse=Math.max(0,reverse-dt); shield=Math.max(0,shield-dt); flight=Math.max(0,flight-dt)
-    steer += ((reverse?-want:want) - steer) * (1-Math.exp(-dt*(want*steer<0?16:11)));
+    shield=Math.max(0,shield-dt); flight=Math.max(0,flight-dt)
+    steer += (want - steer) * (1-Math.exp(-dt*(want*steer<0?16:11)));
 
     // Boost pads.
     if (enabled && track.onBoost(index, car.position) && boostTime < 0.9) { boostTime = 1.3; out.boostStarted = true; }
@@ -143,7 +143,7 @@ export function createDriving(car, track, colliders) {
       index = i;
     },
     /** Power-up effects. */
-    reverse(){reverse=1.1}, protect(){shield=7}, fly(){flight=2;boostTime=2},
+    protect(){shield=7}, fly(){flight=2;boostTime=2},
     boost(seconds) { boostTime = Math.max(boostTime, seconds); out.pendingBoost = true; },
     spin(seconds = 0.9) { spinTime = seconds; },
     slip(seconds = 1.1) { if (slipTime <= 0) { slipTime = seconds; vx *= 0.75; vz *= 0.75; return true; } return false; },

@@ -35,7 +35,7 @@ export const QUALITY = {
   high: { pixelRatio: 1.5, shadows: true, shadowSize: 2048, post: true, ao: true },
 };
 
-const BEST = 'mnkiswan-racing-best';
+const BEST = 'mnkiswan-racing-best-wide';
 export function getBest(trackId) { try { return JSON.parse(window.saves.getItem(BEST) || '{}')[trackId] || null; } catch { return null; } }
 export function setBest(trackId, rec) {
   try { const all = JSON.parse(window.saves.getItem(BEST) || '{}'); all[trackId] = rec; window.saves.setItem(BEST, JSON.stringify(all)); } catch { /* ignore */ }

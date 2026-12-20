@@ -166,7 +166,7 @@ function createNoteBanners(group, track, def, groundY, colliders) {
     const offset = overhead ? 0 : ROAD_WIDTH / 2 + 5.5;
     const x = p.x - n.x * offset, z = p.z - n.z * offset;
     if(!overhead&&!roadClear(track.pts,x,z,4.6,.6))continue
-    if(overhead&&[-1,1].some(side=>!roadClear(track.pts,x+side*n.x*7.5,z+side*n.z*7.5,.2,.6)))continue
+    if(overhead&&[-1,1].some(side=>!roadClear(track.pts,x+side*n.x*(ROAD_WIDTH/2+1),z+side*n.z*(ROAD_WIDTH/2+1),.2,.6)))continue
     const g = new THREE.Group();
     g.position.set(x,overhead ? p.y : Math.max(p.y-1,groundY(x,z)),z);
     g.rotation.y = Math.atan2(-tg.x, -tg.z) - (overhead ? 0 : .6);

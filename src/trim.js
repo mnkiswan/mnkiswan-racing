@@ -34,6 +34,14 @@ export function dress(car,style){
         wing.scale.set(.64,1.9-i*.3,.6);wing.rotation.z=-sign*(.45+i*.25)
       }
     }
+    if(style==='ruby'||style==='comet'){
+      for(let i=0;i<3;i++){
+        const fin=attach(trim,gem,style,sign*(.29+i*.28),1.22+.11*i,1.56)
+        fin.scale.set(.75,i===1?2.5:1.6,.75)
+        fin.rotation.z=sign*(style==='comet'?-1.05:-.22)
+      }
+    }
+    if(style==='dawn')attach(trim,ring,style,sign*.64,1.46,1.57).scale.setScalar(1.45)
     if(style==='pearl')attach(trim,ring,style,sign*.64,1.4,1.57)
     if(style==='wedding')attach(trim,ring,style,sign*.16,1.34,1.6)
   }

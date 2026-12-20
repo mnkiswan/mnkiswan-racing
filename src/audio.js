@@ -13,6 +13,11 @@ let ctx = null, master, sfxGain, musicGain, noiseBuf = null;
 const buffers = {};
 let volumes = { music: 0.6, sfx: 0.8 };
 const music = new Audio(); music.loop = true; music.preload = 'auto';
+let menuPaused=false
+export function pauseMusic(paused){
+  menuPaused=paused
+  syncAudio()
+}
 let musicName = null, musicFade = null;
 
 /** Creates the audio graph on the first user gesture (browsers block sound before one). */
@@ -30,12 +35,12 @@ function unlock() {
   for (const name of SFX) {
     fetch(assetUrl(`audio/sfx/${name}.${sfxExt}`)).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => { buffers[name] = buf; }).catch(() => {});
   }
-  if (musicName) music.play().catch(() => {});
+  if (musicName&&!menuPaused&&!window.hostPaused) music.play().catch(() => {});
 }
 for (const ev of ['pointerdown', 'keydown', 'touchstart']) addEventListener(ev, unlock, { passive: true });
 document.addEventListener('visibilitychange', () => {
   if (!ctx) return;
-  if (document.hidden) { ctx.suspend(); music.pause(); } else { ctx.resume(); if (musicName) music.play().catch(() => {}); }
+  if (document.hidden) { ctx.suspend(); music.pause(); } else { ctx.resume(); if (musicName&&!menuPaused&&!window.hostPaused) music.play().catch(() => {}); }
 });
 
 export function setVolumes(v) {
@@ -58,7 +63,7 @@ export function playMusic(name, intro = null) {
     if (v > 0) return;
     clearInterval(musicFade);
     if (!name) { music.pause(); return; }
-    const start = (file, loop) => { music.loop = loop; music.src = assetUrl(`audio/music/${file}.mp3`); music.volume = target(); if (ctx) music.play().catch(() => {}); };
+    const start = (file, loop) => { music.loop = loop; music.src = assetUrl(`audio/music/${file}.mp3`); music.volume = target(); if (ctx&&!menuPaused&&!window.hostPaused&&!document.hidden) music.play().catch(() => {}); };
     if (intro) { start(intro, false); music.onended = () => { if (musicName === key) start(name, true); }; } else start(name, true);
   }, 40);
 }
@@ -131,7 +136,10 @@ export function honk(volume = 0.35) {
   }
 }
 function syncAudio(){
- music.muted=!window.hostAudio||window.hostPaused||document.hidden
+ const paused=menuPaused||window.hostPaused||document.hidden
+ music.muted=!window.hostAudio||paused
+ if(paused)music.pause()
+ else if(ctx&&musicName&&music.src&&music.paused)music.play().catch(()=>{})
  if(master) master.gain.value=music.muted?0:1
 }
 window.addEventListener('hostchange',syncAudio)

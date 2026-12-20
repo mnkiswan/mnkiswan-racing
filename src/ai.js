@@ -4,7 +4,7 @@
  */
 export function createAI(car, track, driving, skill = 0.9, together = false) {
   const input = { up: false, down: false, left: false, right: false, brake: false };
-  const lane = together ? 3.6 : (Math.random() - 0.5) * 3; // Together: drive in the lane beside you; racing: slight line variation
+  const lane = together ? 3.1 : (Math.random() - 0.5) * 3; // Together: drive in the lane beside you; racing: slight line variation
 
   return function think(gapToPlayer, playerSpeed) {
     const N = track.N, idx = driving.index < 0 ? N - 6 : driving.index, speed = driving.speed;
@@ -24,7 +24,7 @@ export function createAI(car, track, driving, skill = 0.9, together = false) {
     let target = Math.max(11, 34 * skill - bend * 15); // never below a crawl, even for hairpins
     if (together) {
       // A date, not a race: stay right beside your sweetheart.
-      target = Math.max(8, Math.min(target + 4, (playerSpeed ?? target) + (gapToPlayer < -0.004 ? 5 : gapToPlayer > 0.004 ? -6 : 0)));
+      target = Math.max(8, Math.min(target + 2, (playerSpeed ?? target) + (gapToPlayer < -0.004 ? 5 : gapToPlayer > 0.004 ? -6 : 0)));
     } else {
       if (gapToPlayer > 0.08) target -= 5;  // well ahead: ease off
       if (gapToPlayer < -0.08) target += 4; // behind: push harder
