@@ -58,8 +58,8 @@ export function createCollectibles(scene) {
     heartMesh = new THREE.InstancedMesh(track.id==='paris'?rose():heartGeometry(0.42), heartMat(), hearts.length);
     heartMesh.castShadow = true; heartMesh.frustumCulled = false; group.add(heartMesh);
 
-    // Love boxes: rows of three across the road (race mode only).
-    if (mode !== 'together') {
+    // Love boxes: rows of three across the road in all modes.
+    if (['race','ribbon','together'].includes(mode)) {
       const body = new RoundedBoxGeometry(1.3, 1.3, 1.3, 3, 0.2);
       const bodyMat = new THREE.MeshPhysicalMaterial({ color: 0xffd1e3, roughness: 0.2, transmission: 0.0, clearcoat: 1, emissive: 0xff7fae, emissiveIntensity: 0.35 });
       const ribbonMat = new THREE.MeshStandardMaterial({ color: 0xffd34d, metalness: 0.6, roughness: 0.3, emissive: 0xffb300, emissiveIntensity: 0.3 });
@@ -310,6 +310,7 @@ export function createAmbience(scene) {
 
 /** Pick a power-up; whoever is behind gets the helpful ones more often. */
 export function rollItem(ahead,mode='race') {
+  if(mode==='together')return Math.random()<.5?'smooch':'roses'
   if(mode==='ribbon')return ['smooch','wings','roses','magnet','shield'][Math.floor(Math.random()*5)]
   if(mode==='race'&&Math.random()<.08)return 'broken'
   const table = ahead ? [['petals', 40], ['kiss', 35], ['cupid', 15], ['hug', 10]] : [['cupid', 30], ['hug', 30], ['kiss', 30], ['petals', 10]];

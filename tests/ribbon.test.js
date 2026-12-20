@@ -29,3 +29,6 @@ test('rainbow pays once per day, travel survives reload',()=>{
  assert.equal(unlock(p,'paris'),true)
  assert.equal(accessible(restore(JSON.stringify(p)),'paris'),true)
 })
+test('Together boxes only give kisses and roses',()=>{
+  for(let i=0;i<100;i++)assert.ok(['roses','smooch'].includes(rollItem(false,'together')))
+})

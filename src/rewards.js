@@ -158,6 +158,7 @@ async function buy(id){
 }
 function reward(placement,grant){
   if(pending || !ad.isRewardedSupported)return
+  if(!shop.open&&lastRace)lastRace.offered=true
   const panel=shop.open?shop:$('#results')
   trackEvent('bonus_requested',{placement});pending={placement,grant,panel,out:shop.open?status:$('#payout')}
   panel.inert=true
@@ -188,13 +189,16 @@ export function finishDate(stats){
   const {earned,bonus,events}=lastRace
   $('#payout').textContent='+'+(earned+bonus)+' ♥ · +1 XP · Lv '+level(p)+' · '+p.wallet+' banked'+(events.length?' · '+events.join(' · '):'')
   const double=$('#double')
-  double.classList.toggle('hidden',!ad.isRewardedSupported||stats.online)
-  double.textContent='Watch ad · Double race hearts (+'+earned+' ♥)'
+  double.disabled=false
+  double.classList.toggle('hidden',!ad.isRewardedSupported)
+  const gift=earned+10
+  double.textContent='🎁 Watch an ad for +'+gift+' ♥ · '+(stats.online?'Matching kart fund':'Kart shop bonus')
+  if(!ad.isRewardedSupported)$('#payout').textContent+=' · Video bonus unavailable'
   const race=lastRace
   double.onclick=()=>reward('double_hearts',()=>{
     if(race!==lastRace||race.doubled)return
-    race.doubled=true;p.wallet+=earned;double.classList.add('hidden')
-    $('#payout').textContent='Bonus +'+earned+' ♥ · '+p.wallet+' banked'
+    race.doubled=true;p.wallet+=gift;double.classList.add('hidden')
+    $('#payout').textContent='Gift opened! +'+gift+' ♥ · '+p.wallet+' banked'
   })
 }
 // Keep the next countdown stopped until the SDK reports a terminal state.
@@ -209,7 +213,7 @@ function endInterstitial(state){
 ad.on(bridge.EVENT_NAME.INTERSTITIAL_STATE_CHANGED,endInterstitial)
 export function betweenRaces(next){
   if(pending||resumeAfterAd)return
-  if(!paidReady||noAds||lastRace?.doubled||!ad.isInterstitialSupported)return next()
+  if(!paidReady||noAds||lastRace?.offered||lastRace?.doubled||!ad.isInterstitialSupported)return next()
   resumeAfterAd=next
   $('#results').inert=true
   try{ad.showInterstitial('level_completed')?.catch?.(()=>endInterstitial('failed'))}

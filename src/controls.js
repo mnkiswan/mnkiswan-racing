@@ -6,7 +6,7 @@ const MAP = {
 // One-shot actions stay "pressed" until the game uses them, so a quick tap is never missed.
 const LATCH = new Set(['item', 'respawn']);
 
-export const isTouch = () => matchMedia('(pointer: coarse)').matches;
+export const isTouch = () => matchMedia('(any-pointer: coarse)').matches || navigator.maxTouchPoints>0;
 
 /**
  * Keyboard, touch buttons and (optional) tilt steering. `input.axis` is an analog steer value
@@ -87,21 +87,22 @@ export function createControls() {
   for (const event of ['pointerup','pointercancel']) addEventListener(event,e=>release(e.pointerId),true);
 
   // Tilt steering (phone held in landscape like a steering wheel).
-  let tilt = false;
+  let tilt = false, generation=0;
   function onOrient(e) {
     if (!tilt) return;
     const angle = screen.orientation?.angle ?? window.orientation ?? 0;
     let v = angle === 90 ? e.beta : angle === 270 || angle === -90 ? -e.beta : e.gamma; // degrees
-    if (v == null) return;
+    if (!Number.isFinite(v)) return;
     v = Math.abs(v) < 3 ? 0 : v - Math.sign(v) * 3;          // small dead zone
     input.axis = Math.max(-1, Math.min(1, -v / 22));          // ~25° = full lock
   }
   addEventListener('deviceorientation', onOrient);
   input.setTilt = async (on) => {
+    const request=++generation;
     tilt = on && typeof DeviceOrientationEvent !== 'undefined'; input.axis = null;
     if (on && !tilt) return false;
     if (on && typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) {
-      try { if (await DeviceOrientationEvent.requestPermission() !== 'granted') { tilt = false; return false; } } catch { tilt = false; return false; }
+      try { const allowed=await DeviceOrientationEvent.requestPermission(); if(request!==generation)return false; if (allowed !== 'granted') { tilt = false; return false; } } catch { if(request===generation)tilt = false; return false; }
     }
     return true;
   };

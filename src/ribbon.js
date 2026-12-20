@@ -33,7 +33,7 @@ export function makeRibbon(scene){
   return {clear,drop(p){
     const h=drops[cursor++%drops.length]
     h.visible=true; h.position.copy(p);h.position.y+=1;h.life=9
-  },frame(a,b,dist,now,rainbow,dt,target){
+  },frame(a,b,dist,now,rainbow,dt,target,linked=true){
     let count=0
     for(const h of drops)if(h.visible){
       h.rotation.y+=dt*3
@@ -41,7 +41,7 @@ export function makeRibbon(scene){
       if(h.position.distanceToSquared(target)<10){count++;h.visible=false}
       if(h.life<=0)h.visible=false
     }
-    group.visible=dist<85
+    group.visible=linked&&dist<85
     if(!group.visible)return count
     const slack=Math.max(0,1-dist/22)
     for(const {position,color:c,width} of strips){

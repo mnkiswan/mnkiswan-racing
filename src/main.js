@@ -116,14 +116,17 @@ function applyQuality() {
 applyQuality();
 
 const input = createControls();
-const touchUI = isTouch();
+let touchUI = isTouch();
+addEventListener('pointerdown',e=>{
+  if(!touchUI&&e.pointerType==='touch'){touchUI=true;applyTouchClasses()}
+},{capture:true})
 function applyTouchClasses() {
   document.body.classList.toggle('touch-ui', touchUI);
   document.body.classList.toggle('autogas', touchUI && settings.autoGas);
   document.body.classList.toggle('tilt', touchUI && settings.steer === 'tilt');
 }
 applyTouchClasses();
-if (touchUI && settings.steer === 'tilt') addEventListener('pointerdown', () => input.setTilt(true), { once: true }); // iOS asks on a tap
+if (touchUI && settings.steer === 'tilt') addEventListener('pointerdown', () => changeSteering('tilt'), { once: true }); // iOS asks on a tap
 // Phones: go full screen + landscape on the first menu tap (browsers only allow it during a tap).
 $('#rotate-hint').addEventListener('click', (e) => e.currentTarget.classList.add('dismissed'));
 const particles = createParticles(scene);
@@ -311,15 +314,22 @@ $('#btn-pause-settings').addEventListener('click', () => openSettings('#pause'))
 $('#btn-settings-done').addEventListener('click', () => { saveSettings(settings); updateCoupleLine(); show(settingsReturn); });
 $('#set-music').addEventListener('input', (e) => { settings.music = Number(e.target.value); setVolumes(settings); });
 $('#set-sfx').addEventListener('input', (e) => { settings.sfx = Number(e.target.value); setVolumes(settings); sfx('pop'); });
-$('#set-fps').addEventListener('change', (e) => { settings.showFps = e.target.checked; $('#fps').classList.toggle('hidden', !settings.showFps);
-$('#set-autogas').addEventListener('change', (e) => { settings.autoGas = e.target.checked; saveSettings(settings); applyTouchClasses(); });
-document.querySelectorAll('#set-steer button').forEach((b) => b.addEventListener('click', async () => {
-  const want = b.dataset.v;
-  if (want === 'tilt' && !(await input.setTilt(true))) { toast('Tilt steering needs motion access. Using buttons.'); return; }
-  if (want === 'buttons') input.setTilt(false);
-  settings.steer = want; saveSettings(settings); syncSeg('#set-steer', 'v', want); applyTouchClasses();
-}));
-$('#btn-fullscreen').addEventListener('click', goFullscreen); });
+$('#set-fps').addEventListener('change', (e) => { settings.showFps = e.target.checked; $('#fps').classList.toggle('hidden', !settings.showFps); });
+$('#set-autogas').addEventListener('change', (e) => { input.reset();settings.autoGas = e.target.checked; saveSettings(settings); applyTouchClasses(); });
+let steeringRequest=0
+async function changeSteering(want){
+  const ticket=++steeringRequest
+  input.reset()
+  const ok=await input.setTilt(want==='tilt')
+  if(ticket!==steeringRequest)return
+  if(!ok){want='buttons';toast('Motion access unavailable. Using buttons.')}
+  settings.steer=want; saveSettings(settings); syncSeg('#set-steer','v',want);applyTouchClasses()
+  if(want==='tilt')setTimeout(()=>{
+    if(ticket===steeringRequest&&input.axis===null){changeSteering('buttons');toast('No motion detected. Steering buttons are ready.')}
+  },3000)
+}
+document.querySelectorAll('#set-steer button').forEach(b=>b.onclick=()=>changeSteering(b.dataset.v))
+$('#btn-fullscreen').addEventListener('click', goFullscreen);
 $('#set-since').addEventListener('change', (e) => { settings.since = e.target.value; saveSettings(settings); updateCoupleLine(); });
 $('#set-note').addEventListener('input', (e) => { settings.note = e.target.value.slice(0, 48); saveSettings(settings); });
 document.querySelectorAll('#set-quality button').forEach((b) => b.addEventListener('click', () => { settings.quality = b.dataset.v; syncSeg('#set-quality', 'v', b.dataset.v); applyQuality(); }));
@@ -687,6 +697,8 @@ async function handleMessage(m) {
     case 'hands': if(r && state.gameMode !== 'race' && !state.heldHands){state.heldHands=true;state.love=Math.min(100,state.love+5);duet('hands');banner('Hand in hand! +5 love 💞',1600)} break;
     case 'heart': if(r && state.mode==='racing')state.partnerHearts++;collect.takeHeart(m.i); break;
     case 'box': collect.takeBox(m.i); break;
+    case 'affection': if(r&&state.mode==='racing'&&ready('received',2400))flyingKiss(true);break
+    case 'nudge': if(r&&state.mode==='racing')react();break
     case 'gift': gift(m.k,true); break;
     case 'bond': if(r&&!state.isHost&&state.mode==='racing'&&state.gameMode==='ribbon')celebrate(m.spin===true);break
     case 'item': if(state.gameMode==='race')remoteItem(m); break;
@@ -719,13 +731,44 @@ function setItem(k) {
   $('#item-slot').classList.toggle('hidden', !k);
   if (k) { $('#item-icon').textContent = ITEMS[k].icon; banner(`${ITEMS[k].icon} ${ITEMS[k].name}!`, 1000); }
 }
+function flyingKiss(incoming){
+  const mine=cars[state.myCar],other=partnerCar()
+  if(!other)return
+  state.kisses++
+  const from=incoming?other:mine,to=incoming?mine:other
+  const race=state.me
+  from.userData.glow=performance.now()+12000
+  emotes.show(from,'😘');duet('kiss')
+  itemFx.kiss(from,()=>to.position,()=>{
+    if(state.me!==race||state.mode!=='racing')return
+    emotes.show(to,'🥰');itemFx.burst(to.position.clone().setY(to.position.y+2),0xff5488)
+  })
+}
+$('#send-love').onclick=()=>{
+  if(!state.rival||state.mode!=='racing'||!ready('sendLove',3000))return
+  state.flirted=true
+  flyingKiss(false)
+  if(state.kind==='online')net?.send({t:'affection'})
+  else if(state.kind==='cpu'){
+    const race=state.me
+    setTimeout(()=>{if(state.me===race&&state.mode==='racing')flyingKiss(true)},1500)
+  }
+}
+function react(){
+  if(!ready('blush',2700))return false
+  const pair=[['😳','🤭'],['😘','🥰'],['😂','🙈']][state.reaction++%3]
+  emotes.show(cars.mnki,pair[0]);emotes.show(cars.swan,pair[1])
+  const p=cars.mnki.position.clone().lerp(cars.swan.position,.5)
+  p.y+=1.5;itemFx.burst(p,0xff6699);duet('heart')
+  return true
+}
 function gift(k,incoming){
   const r=state.rival,me=state.me,b=state.bond
   if(!r||state.mode!=='racing')return
   const target=incoming?me.driving:r.driving
   if(k==='broken' && state.gameMode==='race')target?.reverse()
-  else if(state.gameMode==='ribbon'){
-    if(k==='smooch')target?.boost(2)
+  else if(state.gameMode!=='race'){
+    if(k==='smooch'){target?.boost(2);flyingKiss(incoming)}
     else if(k==='shield')target?.protect()
     else if(k==='wings'){me.driving.fly();r.driving?.fly()}
     else if(k==='magnet'){
@@ -736,10 +779,12 @@ function gift(k,incoming){
       }else if(!amAhead())me.driving.boost(1.5)
       else if(d>=18)r.driving?.boost(1.5)
     }else if(k==='roses'){
+      const car=cars[incoming?r.id:state.myCar]
+      itemFx.petals(car.position.x,car.position.y,car.position.z)
       if(incoming||r.driving){b.roses=5;b.next=0;b.fromMe=!incoming}
     }else return
   }else return
-  emotes.show(cars[incoming?r.id:state.myCar],ITEMS[k].icon)
+  if(k!=='smooch')emotes.show(cars[incoming?r.id:state.myCar],ITEMS[k].icon)
   banner(ITEMS[k].icon+' '+ITEMS[k].name,1300)
   if(!incoming&&state.kind==='online')net.send({t:'gift',k})
 }
@@ -757,7 +802,7 @@ function useItem() {
   const me = state.me, k = me?.item; if (!k || state.mode !== 'racing') return;
   const car = cars[state.myCar], r = state.rival, rc = r ? cars[r.id] : null;
   setItem(null);
-  if(state.gameMode==='ribbon'||k==='broken')return gift(k,false)
+  if(state.gameMode!=='race'||k==='broken')return gift(k,false)
   if (k === 'cupid') { me.driving.boost(2.2); sfx('coin', { volume: 0.7, rate: 1.4 }); }
   if (k === 'hug') {
     if (rc) { const dx = rc.position.x - car.position.x, dz = rc.position.z - car.position.z, d = Math.hypot(dx, dz) || 1; me.driving.pull(dx / d, dz / d, 2.5); }
@@ -795,7 +840,7 @@ function cpuItems(r, dt) {
   if (!r.item) return;
   r.itemTimer -= dt; if (r.itemTimer > 0) return;
   const rc = cars[r.id], me = cars[state.myCar], k = r.item; r.item = null;
-  if(state.gameMode==='ribbon'||k==='broken')return gift(k,true)
+  if(state.gameMode!=='race'||k==='broken')return gift(k,true)
   if (k === 'cupid') r.driving.boost(2.2);
   if (k === 'hug') { const dx = me.position.x - rc.position.x, dz = me.position.z - rc.position.z, d = Math.hypot(dx, dz) || 1; r.driving.pull(dx / d, dz / d, 2.5); emotes.show(rc, '🤗'); }
   if (k === 'petals') itemFx.petals(rc.position.x + Math.sin(rc.rotation.y) * 4, rc.position.y, rc.position.z + Math.cos(rc.rotation.y) * 4);
@@ -807,7 +852,7 @@ function stopEngines() { ribbon.clear(); $('#souvenir').close(); state.me?.engin
 const enginePitch = (id) => (id === 'mnki' ? 1 : 1.12);
 
 function startRace(kind) {
-  Object.assign(state,{bumps:0,partnerHearts:0,rainbows:0,handTime:0,bond:{energy:0,cool:0,spin:0,roses:0,next:0},recorded:false})
+  Object.assign(state,{kisses:0,nearTime:0,moment:0,momentWait:0,reaction:0,bumps:0,partnerHearts:0,rainbows:0,handTime:0,bond:{energy:0,cool:0,spin:0,roses:0,next:0},recorded:false})
   Object.assign(state,{cup:null,drifts:0,boxes:0,cupDay:Math.floor(Date.now()/86400000),driver:driver()})
   $('#cup-result').textContent=$('#cup-hud').textContent=''
   $('#view-cup').hidden=kind!=='cpu'
@@ -822,7 +867,7 @@ function startRace(kind) {
   state.kind = kind; state.paused = false;
   const track = world.track, colliders = world.scenery.colliders, together = state.gameMode !== 'race';
   const mySlot = kind === 'online' ? (state.isHost ? 0 : 1) : 0;
-  for (const c of Object.values(cars)) { c.visible = false; c.rotation.set(0, 0, 0); }
+  for (const c of Object.values(cars)) { c.userData.glow=0;c.visible = false; c.rotation.set(0, 0, 0); }
   const me = cars[state.myCar]; me.visible = true; me.add(headlight); me.add(headlight.target);
   headlight.position.set(0, 1.4, -1.5); headlight.target.position.set(0, 0, -20);
   const driving = createDriving(me, track, colliders);
@@ -953,6 +998,7 @@ function updateResults() {
     if (r) lines.push(`<div>${rn}: ${r.finishTime === null ? 'still racing…' : `${r.estimated ? '≈ ' : ''}${fmtTime(r.finishTime)}`}</div>`);
     lines.push(`<div>💗 ${state.hearts} hearts collected</div>`);
   }
+  if(state.kisses||state.bumps||state.handTime>=1)lines.push('<div>💋 '+state.kisses+' kisses · '+state.bumps+' bumps · '+state.handTime.toFixed(1)+'s hand in hand</div>')
   const s = storyInfo(); if (s.anniversary) lines.push('<div class="score">Happy anniversary! 🎉</div>');
   $('#result-title').textContent = title;
   $('#result-lines').innerHTML = lines.join('');
@@ -972,7 +1018,7 @@ $('#btn-memory').onclick=()=>card(state,loveScore(),TRACKS[state.trackId].name,f
 $('#btn-rematch').addEventListener('click', () => {
   if (state.kind !== 'online') { return betweenRaces(()=>startRace('cpu')); }
   if(state.wantRematch.me)return
-  $('#next-place').disabled=true;state.wantRematch.me = true; net?.send({ t: 'rematch' });
+  $('#double').disabled=true;$('#next-place').disabled=true;state.wantRematch.me = true; net?.send({ t: 'rematch' });
   if (state.wantRematch.them) beginRematch(); else $('#result-status').textContent = 'Waiting for your sweetheart… 💗';
 });
 $('#btn-change-track').addEventListener('click', () => betweenRaces(()=>{ purpose = 'cpu'; stopEngines(); endFinale(); state.mode = 'menu'; showTracks(); }));
@@ -1054,10 +1100,24 @@ function updateCamera(dt, speed, out, now) {
   if (world.track.heightAt) { const gy = world.track.heightAt(camera.position.x, camera.position.z) + 1.2; if (camera.position.y < gy) camera.position.y = gy; }
   const ahead = lookingBack ? -5 : Math.min(Math.abs(speed) / 45, 1) * 4;
   camLook.set(c.position.x - Math.sin(c.rotation.y) * ahead, c.position.y + (c.userData.tall ? 2.2 : 1.4), c.position.z - Math.cos(c.rotation.y) * ahead);
+  // A short two-shot after three steady seconds together. Never move the steering camera behind the driver.
+  const partner=partnerCar()
+  const close=partner&&state.mode==='racing'&&!lookingBack&&state.rival.finishTime===null&&speed>8&&state.rival.v>8&&
+    c.position.distanceToSquared(partner.position)<49&&Math.cos(c.rotation.y-partner.rotation.y)>.8
+  state.momentWait=Math.max(0,state.momentWait-dt)
+  state.nearTime=close&&!state.momentWait?state.nearTime+dt:0
+  if(state.nearTime>=3){state.moment=3;state.momentWait=23;state.nearTime=0;duet('hands');banner('Just us two ♥',1200)}
+  if(!close)state.moment=0
+  state.moment=Math.max(0,state.moment-dt)
+  const blend=Math.sin(Math.PI*state.moment/3)**2
+  if(blend){
+    camLook.x+=(partner.position.x-c.position.x)*.4*blend
+    camLook.z+=(partner.position.z-c.position.z)*.4*blend
+  }
   if (shake > 0.01) { camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake; shake *= Math.exp(-8 * dt); }
   camera.lookAt(camLook);
   const baseFov = camera.aspect < 0.8 ? 82 : 62; // portrait phones: wider view so you see the road ahead
-  const fov = baseFov + Math.min(Math.abs(speed) / 45, 1) * 10 + (out.boosting ? 6 : 0);
+  const fov = baseFov - 5*blend + Math.min(Math.abs(speed) / 45, 1) * 10 + (out.boosting ? 6 : 0);
   if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); }
   envFx.follow(c.position);
 }
@@ -1128,7 +1188,7 @@ function raceFrame(now, dt) {
   if (state.mode === 'countdown') {
     const n = Math.ceil(left / 1000);
     if (n < state.lastBeep && n >= 1 && n <= 3) { beep(520, 0.15); state.lastBeep = n; }
-    if (left <= 0) { state.mode = 'racing'; beep(1040, 0.35, 0.3); }
+    if (left <= 0) { state.mode = 'racing'; if(together){setItem(state.myCar==='mnki'?'smooch':'roses');banner(touchUI?'🎁 Tap your gift to share it':'🎁 Press E to share your gift',1800)}else if(state.rival)setItem(state.myCar==='mnki'?'kiss':'petals'); beep(1040, 0.35, 0.3); }
   }
   const cdText = left > 0 && left < 3000 ? String(Math.ceil(left / 1000)) : left <= 0 && left > -900 ? (together ? 'GO! 💞' : 'GO!') : '';
   const cd = $('#countdown');
@@ -1138,7 +1198,7 @@ function raceFrame(now, dt) {
   if (touchUI && settings.autoGas) input.up = state.mode === 'racing' && !input.down; // phones: gas is automatic
   if (input.respawn) { input.respawn = false; if (state.mode === 'racing') me.driving.respawn(); }
   if (input.item) { input.item = false; useItem(); }
-  if (itemFx.onPetals(myCar.position) && me.driving.slip(1.1)) { banner('🌹 Slipped on rose petals!', 1100); emotes.show(myCar, '😵'); }
+  if (state.gameMode==='race' && itemFx.onPetals(myCar.position) && me.driving.slip(1.1)) { banner('🌹 Slipped on rose petals!', 1100); emotes.show(myCar, '😵'); }
   const out = me.driving.update(dt, input, state.mode === 'racing');
   me.out = out;
   if(state.trackId==='dream'&&out.boostStarted)me.driving.fly()
@@ -1178,7 +1238,7 @@ function raceFrame(now, dt) {
     const rc = cars[r.id];
     if (state.kind === 'cpu') {
       const gap = r.laps.progress() - me.laps.progress();
-      if (itemFx.onPetals(rc.position)) r.driving.slip(1.1);
+      if (state.gameMode==='race' && itemFx.onPetals(rc.position)) r.driving.slip(1.1);
       const rout = r.driving.update(dt, r.ai(gap, me.driving.speed), state.mode !== 'countdown' && !r.laps.finished);
       if(state.trackId==='dream'&&rout.boostStarted)r.driving.fly()
       if (state.mode !== 'countdown') { r.laps.update(r.driving.index); if (r.laps.finished && r.finishTime === null) { r.finishTime = now - state.startAt; updateResults(); } }
@@ -1245,14 +1305,17 @@ function raceFrame(now, dt) {
         myCar.userData.body.rotation.y=2*Math.PI*b.spin/.68
         rc.userData.body.rotation.y=-myCar.userData.body.rotation.y
       }
+    }
+    if(together&&state.mode==='racing'&&r.finishTime===null){
+      const b=state.bond
       if(b.roses&&(b.next-=dt)<=0){ribbon.drop(b.fromMe?myCar.position:rc.position);b.next=.25;b.roses--}
-      const count=ribbon.frame(myCar.position,rc.position,dist,now,b.cool>3.7,dt,b.fromMe?rc.position:myCar.position)
+      const count=ribbon.frame(myCar.position,rc.position,dist,now,b.cool>3.7,dt,b.fromMe?rc.position:myCar.position,state.gameMode==='ribbon')
       if(count){
         if(b.fromMe)state.partnerHearts+=count
         else{state.hearts+=count;$('#hud-hearts').textContent=String(state.hearts)}
         duet('heart')
       }
-    }else if(state.gameMode==='ribbon')ribbon.clear()
+    }else if(together)ribbon.clear()
     if(bonus==='holding hands ♥' && state.loveBonus!==bonus) duet('hands');
     state.loveBonus = bonus;
 
@@ -1261,7 +1324,7 @@ function raceFrame(now, dt) {
       const nx = -dx / dist, nz = -dz / dist, push = 2.8 - dist;
       myCar.position.x += nx * push; myCar.position.z += nz * push; me.driving.nudge(nx, nz, 3);
       if (state.kind === 'cpu') r.driving.nudge(-nx, -nz, 3);
-      if (now - (state.lastCarBump || 0) > 400) { sfx('bonk', { volume: 0.6, rate: 0.8 }); shake = 0.25; state.lastCarBump = now; if(state.mode==='racing')state.bumps++; if (together) emotes.show(myCar, '😳'); }
+      if (now - (state.lastCarBump || 0) > 400) { sfx('bonk', { volume: 0.6, rate: 0.8 }); shake = 0.25; state.lastCarBump = now; if(state.mode==='racing')state.bumps++; if(state.mode==='racing'&&react()&&state.kind==='online')net?.send({t:'nudge'}); }
     }
   }
 
@@ -1275,7 +1338,7 @@ function raceFrame(now, dt) {
       continue
     }
     if(mine)state.usedTrail=true
-    if (Math.random() < dt * 30) particles.emit(c.position.x + Math.sin(c.rotation.y) * 2.2 + (Math.random() - 0.5), c.position.y + 1.2, c.position.z + Math.cos(c.rotation.y) * 2.2 + (Math.random() - 0.5), 0, 0.8, 0, Math.random() < 0.5 ? trailColor(state.trim) : 0xffe8cd, 0.75, 0.55,id);
+    if (Math.random() < dt * 30) particles.emit(c.position.x + Math.sin(c.rotation.y) * 2.2 + (Math.random() - 0.5), c.position.y + 1.2, c.position.z + Math.cos(c.rotation.y) * 2.2 + (Math.random() - 0.5), 0, 0.8, 0, now<c.userData.glow?0xff3478:Math.random() < 0.5 ? trailColor(state.trim) : 0xffe8cd, now<c.userData.glow?1.05:0.75, 0.55,id);
   }
   overtakeTease(now);
 
