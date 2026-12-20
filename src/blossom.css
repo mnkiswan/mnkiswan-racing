@@ -121,3 +121,29 @@ body.touch-ui .touch .steer .pad.down{background:#b51d44;box-shadow:inset 0 5px 
 #souvenir button{font-size:14px;padding:8px;margin:3px}
 #quick[hidden],#manual[hidden]{display:none!important}
 #garden{background:linear-gradient(#a1e2ff,#fff1bf 65%,#90d790 66%);border-radius:18px;padding:20px 2px 6px;font-size:clamp(21px,5vw,38px);text-align:center}#decorate button{padding:6px;font-size:14px}
+#solo-intro{background:#fff3db;color:#522347;padding:12px;border-radius:20px;text-shadow:none;max-width:94vw;text-align:center;border:3px solid white}
+#solo-goal{margin:5px;font-size:15px}
+.driver{display:flex;gap:8px;align-items:center;justify-content:center;color:#832346}
+.driver input{font:inherit;background:white;border:2px solid #faaf97;border-radius:13px;color:#57203d;padding:7px;width:min(185px,47vw);user-select:text}
+#identity{display:block;margin:7px auto;font-size:13px}
+#personal,#cup-result:not(:empty){border-radius:14px;background:#ffe1ae;padding:7px;margin:6px auto;color:#7b2841;text-shadow:none}
+#hearts li.mine{outline:3px solid #24a398}
+#cup-hud{color:#ffe092;font-size:13px}
+#souvenir #dismiss{position:sticky;float:right;top:0;z-index:5;border-radius:50%;height:44px;width:44px;background:#b4184d;color:white}
+#souvenir{overscroll-behavior:contain;touch-action:pan-y}
+#souvenir #snapshot{width:calc(100% - 52px);max-height:46dvh}
+#souvenir .card-actions{clear:both;display:flex;justify-content:center;flex-wrap:wrap}
+#close-card{background:#177584;color:white}
+#solo-intro[hidden],#view-cup[hidden]{display:none!important}
+#dates .book-nav{display:flex;flex-wrap:wrap;justify-content:center;overflow:auto;gap:4px;background:#fff5df;padding:7px}
+#dates .book-nav button{flex:none;font-size:14px}
+#dates .book-nav button[aria-pressed=true]{background:#aa2456;color:white}
+#dates main{display:block;padding:9px}
+#dates main section{padding:14px;text-align:center}
+#dates .guide{max-width:100%;width:auto;margin:0 auto;height:clamp(84px,20dvh,144px);border-radius:15px;margin-bottom:9px;display:block}
+#dates .kart-art{display:none}
+#dates .book-art{display:none}
+#dates .hint{color:#683259;margin:5px auto 12px;font-size:16px;line-height:1.35;max-width:440px}
+#dates #looks{grid-template-columns:repeat(auto-fit,minmax(145px,1fr))}
+#dates #daily{max-width:465px;margin:10px auto}
+@media(max-height:480px){#select .cards .card{height:40vh}#select{gap:7px}#dates .guide{height:74px}#dates header{padding:4px 12px}}

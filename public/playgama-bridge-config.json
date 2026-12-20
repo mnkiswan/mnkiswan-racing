@@ -40,6 +40,9 @@
   "leaderboards": [
     {
       "id": "hearts_collected"
+    },
+    {
+      "id": "solo_points"
     }
   ],
   "payments": [

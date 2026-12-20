@@ -1,3 +1,4 @@
+import {setupAlbum} from './album.js'
 import {journalKey} from './journal.js'
 import {trackEvent} from './events.js'
 import {key,today,restore,claim,equip,complete,gifts,styles,tasks} from './progress.js'
@@ -5,7 +6,22 @@ import {TRACKS} from './tracks.js'
 import {xp,level,routes,accessible,unlock,boost} from './progress.js'
 import {duet} from './audio.js'
 const $=s=>document.querySelector(s)
+import {racer,record} from './cup.js'
 const p=restore(window.saves.getItem(key))
+const cup=p.cup??={total:0,best:0}
+export const driver=()=>racer(cup.name)||'Racer'
+export const stats=()=>cup
+export function saveDriver(name){
+  const next=racer(name)
+  if(next===cup.name)return
+  cup.name=next
+  save()
+}
+export function logRun(s,win){
+  const result=record(cup,s,win)
+  save()
+  return result
+}
 const journal=JSON.parse(window.saves.getItem(journalKey))
 export function rememberRace(track,mode){
   journal.track=track
@@ -20,6 +36,7 @@ function showJournal(){
 showJournal()
 const ad=bridge.advertisement, pay=bridge.payments
 const shop=$('#dates'), status=$('#date-status')
+setupAlbum(shop)
 const products={wings_pack:'Orchid, Aurora & Pearl wings',forever_pass:'Remove automatic ads',wedding_pack:'Wedding gold + dance'}
 let catalog=[], purchases=[], pending=null, lastRace, noAds=false, paidReady=!pay?.isSupported
 export const look=()=>p.style

@@ -1,3 +1,6 @@
+import {driver,stats,saveDriver,logRun} from './rewards.js'
+import {points,mission} from './cup.js'
+import {submitCup} from './hearts.js'
 import {routes} from './progress.js'
 import {trackEvent} from './events.js'
 import {home,mergeHome,plant,rememberRace,clearDuo,look,canTravel,finishDate,betweenRaces,dance,trailColor} from './rewards.js'
@@ -220,9 +223,22 @@ $('#btn-menu').addEventListener('click', () => {if(state.kind==='cpu')betweenRac
 
 // Title → car → mode → track.
 let purpose = 'host';
-const startSelect = (p, sub) => { purpose = p; $('#quick').hidden=p!=='host'; $('#select-sub').textContent = sub; show('#select'); };
+const startSelect = (p, sub) => { purpose = p;
+  $('#solo-intro').hidden=p!=='cpu'
+  $('#driver-name').value=stats().name||''
+  const [,n,label]=mission(Math.floor(Date.now()/86400000))
+  $('#solo-goal').textContent='Today • '+n+' '+label+' for +100 pts per run · Best '+stats().best+' pts'
+   $('#quick').hidden=p!=='host'; $('#select-sub').textContent = sub; show('#select'); };
 $('#btn-host').addEventListener('click', () => startSelect('host', 'Your sweetheart gets the other car.'));
-$('#btn-cpu').addEventListener('click', () => startSelect('cpu', 'The CPU drives the other car.'));
+$('#driver-name').onchange=e=>saveDriver(e.target.value)
+$('#driver-name').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)e.target.blur()}
+$('#view-cup').onclick=()=>$('#btn-hearts').click()
+$('#sprint').onclick=()=>{
+  saveDriver($('#driver-name').value)
+  Object.assign(state,{myCar:'mnki',gameMode:'race',laps:1})
+  chooseTrack('blossom')
+}
+$('#btn-cpu').addEventListener('click', () => startSelect('cpu', 'Beat the CPU for +75 pts or choose a kart and mode below.'));
 $('#btn-join').addEventListener('click', () => { $('#join-status').textContent = ''; show('#join'); refreshHosts(); });
 document.querySelectorAll('.card').forEach((card) => card.addEventListener('click', () => { state.myCar = card.dataset.car; show('#modes'); }));
 document.querySelectorAll('.mode-card').forEach((c) => c.addEventListener('click', () => {
@@ -792,6 +808,9 @@ const enginePitch = (id) => (id === 'mnki' ? 1 : 1.12);
 
 function startRace(kind) {
   Object.assign(state,{bumps:0,partnerHearts:0,rainbows:0,handTime:0,bond:{energy:0,cool:0,spin:0,roses:0,next:0},recorded:false})
+  Object.assign(state,{cup:null,drifts:0,boxes:0,cupDay:Math.floor(Date.now()/86400000),driver:driver()})
+  $('#cup-result').textContent=$('#cup-hud').textContent=''
+  $('#view-cup').hidden=kind!=='cpu'
   rememberRace(state.trackId,state.gameMode)
   input.reset();
   trackEvent('race_started',{track:state.trackId,online:kind==='online',mode:state.gameMode,together:state.gameMode !== 'race'})
@@ -873,6 +892,7 @@ function onLap(me, now) {
 }
 
 function finish(now) {
+  if(state.finishTime!==null)return
   addHearts(state.hearts);
   finishDate({laps:state.laps,paired:!!pairing&&pairing===savedPair?.id&&state.kind==='online',hearts:state.hearts,together:state.gameMode !== 'race',online:state.kind!=='cpu',
     rainbows:state.rainbows,hands:state.heldHands,trail:state.usedTrail,flirt:state.flirted,love:loveScore(),
@@ -881,6 +901,14 @@ function finish(now) {
   state.mode = 'done';
   if (state.kind === 'online') net?.send({ t: 'finish', hearts:state.hearts,time: state.finishTime });
   const together = state.gameMode !== 'race', won = amAhead();
+  if(state.kind==='cpu'){
+    const run=state.cup=logRun(state,!together&&won)
+    const [key,n]=mission(state.cupDay)
+    const note=state.driver+' • +'+run.score+' pts'+(run.record?' • Personal best!':'')+(state[key]>=n?' • Goal +100 included':'')
+    const box=$('#cup-result')
+    box.textContent=note+' • Sending…'
+    submitCup(run.score).then(msg=>{if(state.cup===run)box.textContent=note+' • '+msg})
+  }
   sfx(together || won ? 'fanfare' : 'duel_win', { volume: 0.8 });
   banner(together ? 'What a lovely date! 💞' : won ? `${NAME[state.myCar]} wins! 🏆` : 'Finished! 💗', 2200);
   updateResults();
@@ -1116,6 +1144,7 @@ function raceFrame(now, dt) {
   if(state.trackId==='dream'&&out.boostStarted)me.driving.fly()
   if (out.stuck) { me.driving.respawn(); banner('Back on track', 900); }
   if (out.bump > 4) { sfx('bonk', { volume: Math.min(out.bump / 20, 1) }); shake = Math.min(out.bump / 40, 0.6); }
+  if(out.turbo&&state.mode==='racing')state.drifts++
   if (out.boostStarted) sfx(out.turbo === 2 ? 'coin' : 'poof', { volume: 0.7, rate: out.turbo ? 1.2 : 1 });
   carParticles(particles, myCar, out, me.driving.speed, dt);
   animateCar(myCar, { accel: out.accel, steer: me.driving.steer, speed: me.driving.speed, braking: out.braking, boosting: out.boosting, drifting: out.drifting }, dt);
@@ -1138,7 +1167,7 @@ function raceFrame(now, dt) {
       $('#hud-hearts').textContent = String(state.hearts);
     }
     if (got.box >= 0) {
-      collect.takeBox(got.box); if (state.kind === 'online') net?.send({ t: 'box', i: got.box });
+      state.boxes++;collect.takeBox(got.box); if (state.kind === 'online') net?.send({ t: 'box', i: got.box });
       if (!me.item) { setItem(rollItem(amAhead(),state.gameMode)); sfx('levelup', { volume: 0.5, rate: 1.4 }); }
     }
   }
@@ -1268,6 +1297,10 @@ function raceFrame(now, dt) {
   if (hudTimer > 1 / 15) {
     hudTimer = 0;
     const elapsed = state.mode === 'countdown' ? 0 : (state.finishTime ?? now - state.startAt);
+    if(state.kind==='cpu'){
+      const [key,n,label]=mission(state.cupDay)
+      $('#cup-hud').textContent=(state.cup?.score??points(state))+' pts · '+Math.min(n,state[key])+'/'+n+' '+label
+    }
     $('#hud-time').textContent = fmtTime(elapsed);
     $('#hud-lap').textContent = `${Math.min(me.laps.lap + 1, state.laps)}/${state.laps}`;
     const kmh = Math.abs(me.driving.speed) * 3.6;
