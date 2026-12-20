@@ -73,8 +73,12 @@ function pageShop(){
 addEventListener('resize',pageShop)
 function refresh(){
   const h=home(),pieces=['🌹','🪑','🐈','🌳']
+  $('#shared-totals').textContent=h.dates+(h.dates===1?' date · ':' dates · ')+h.hearts+' ♥ together'
+  $('#shared-bar').value=Math.min(5,h.dates)
+  const goal=[1,2,3,5].find(n=>n>h.dates)
+  $('#shared-goal').textContent=goal?'Next '+pieces[[1,2,3,5].indexOf(goal)]+' in '+(goal-h.dates)+' private '+(goal-h.dates===1?'date':'dates'):'All garden rewards unlocked!'
   $('#garden').textContent=[0,1,-1,2,3].map(i=>i<0?'🏡':h.decor&(1<<i)?pieces[i]:'·').join(' ')
-  $('#memories').textContent=h.dates?h.dates+' dates · '+h.hearts+' ♥ together · '+h.album.map(id=>TRACKS[id].name).join(' / '):'Finish a private drive together to grow your garden. Forgetting your partner resets it.'
+  $('#memories').textContent=h.dates?h.album.map(id=>TRACKS[id].name).join(' / '):'Finish a private drive together to grow your garden. Forgetting your partner resets it.'
   $('#decorate').replaceChildren(...pieces.map((icon,i)=>{
     const n=[1,2,3,5][i]
     return button(icon+(h.dates<n?' · '+n+' dates':h.decor&(1<<i)?' ✓':' Add'),()=>mergeHome({...h,decor:h.decor|(1<<i)}),h.dates<n||!!(h.decor&(1<<i)))
@@ -216,6 +220,9 @@ function openBook(page=0){
 }
 $('#btn-dates').onclick=()=>openBook()
 $('#gifts').onclick=()=>openBook(4)
+for(const id of ['couple-progress','pause-couple','journey-pair']){
+  $('#'+id).onclick=()=>{$('#journey').close();openBook(2)}
+}
 let lastDay=today()
 setInterval(()=>{if(today()!==lastDay&&!pending){lastDay=today();refresh()}},15000)
 $('#gift-box').onclick=()=>{

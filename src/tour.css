@@ -83,3 +83,37 @@ body.touch-ui #hud #social button{width:43px;height:43px;font-size:21px}
  #results .finale-panel button#next-stop{min-height:58px;padding-block:4px}
  #results #next-stop b{gap:1px}
 }
+/* Keep the keyboard item and its shortcut in a dedicated bottom-right slot. */
+body:not(.touch-ui) #hud #item-slot{inset:auto 120px 14px auto;width:76px;height:54px;box-sizing:border-box;display:flex;gap:4px;padding:3px;flex-direction:row;transform:none}
+body:not(.touch-ui) #hud #item-icon{font-size:30px;line-height:1}
+body:not(.touch-ui) #hud #item-key{position:static;display:grid;place-items:center;min-width:21px;height:24px;font:800 14px system-ui;border-radius:6px;color:#fff;background:#681b47}
+body:not(.touch-ui) #hud #social{bottom:16px;top:auto;left:50%;transform:translateX(-50%);flex-direction:row}
+@media(max-width:700px){
+ body:not(.touch-ui) #hud #item-slot{inset:auto 18px 80px auto}
+ body:not(.touch-ui) #hud #social{bottom:14px;gap:3px}
+ body:not(.touch-ui) #hud #social button{height:34px;width:34px;font-size:17px}
+}
+@media(max-width:405px){
+ body:not(.touch-ui) #hud #social{display:grid;grid-template-columns:repeat(2,34px)}
+}
+#partner-route{color:#ffdc9c;font-size:13px;font-weight:700;line-height:1.3}
+.pair-tools{display:flex;align-items:center;justify-content:center;gap:6px}
+#menu .menu-panel #couple-progress{font:700 clamp(11px,1.3vw,14px) system-ui;padding:5px 9px;margin:0;box-shadow:0 2px #952950;color:#7d1848;background:#fff1d7}
+#shared-bar{display:block;margin:6px auto;width:80%;accent-color:#ce155c}
+#shared-goal{color:#a81f50;font-weight:bold}
+#dates[data-page="2"] .guide{max-height:13dvh}
+#journey #journey-pair{background:#872652;box-shadow:0 2px #451436}
+@media(max-width:390px){#menu .menu-panel #couple-progress,#menu #solo-switch{font-size:10px;padding:5px}}
+.lap-pick{display:flex;align-items:center;justify-content:center;gap:6px;padding:4px 8px;background:#531c44;color:#fff3d1;border-radius:22px;font:700 13px system-ui;text-shadow:none}
+.lap-pick span{margin:0 4px}
+body .lap-pick button,#name-box .lap-pick button,#results .lap-pick button{font:800 14px system-ui;color:white;padding:0;margin:0;width:35px;min-width:0;height:30px;border:0;border-radius:14px;background:#ffffff20;box-shadow:none;text-shadow:none}
+body .lap-pick button.on,#name-box .lap-pick button.on,#results .lap-pick button.on{background:#ffdd84;color:#5b183a;opacity:1}
+@media(max-height:480px) and (orientation:landscape){
+ #select #select-sub{display:none}
+ #select .cards{grid-area:2/2/4/3}
+ #results #again-laps{grid-column:2}
+ #results .finale-panel{gap:4px 8px}
+ #results .lap-pick button,#name-box .lap-pick button{height:25px;width:29px}
+ #results .lap-pick,#name-box .lap-pick{padding:2px 5px;gap:4px;font-size:11px}
+}
+@media(max-width:360px){#results .lap-pick{gap:3px;font-size:12px}}

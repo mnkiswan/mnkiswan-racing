@@ -340,7 +340,7 @@ $('#btn-menu').addEventListener('click', toMenu);
 
 // Title → car → mode → track.
 let purpose = 'host';
-const startSelect = (p, sub) => { stage=-1;purpose = p;
+const startSelect = (p, sub) => { stage=-1;purpose = p;state.laps=settings.laps;syncLaps(state.laps);
   $('#solo-intro').hidden=p!=='cpu'
   $('#driver-name').value=stats().name||''
   const [,n,label]=mission(Math.floor(Date.now()/86400000))
@@ -352,7 +352,7 @@ $('#driver-name').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)e.target.blur
 $('#view-cup').onclick=()=>$('#btn-hearts').click()
 $('#sprint').onclick=()=>{
   saveDriver($('#driver-name').value)
-  Object.assign(state,{myCar:'mnki',gameMode:'race',laps:1})
+  Object.assign(state,{myCar:'mnki',gameMode:'race',laps:settings.laps})
   chooseTrack('blossom')
 }
 $('#btn-cpu').addEventListener('click', () => startSelect('cpu', 'Beat the CPU for +75 pts or choose a kart and mode below.'));
@@ -383,9 +383,32 @@ function showTracks() {
   pageTracks(true)
 
 }
-document.querySelectorAll('#laps-seg button').forEach((b) => b.addEventListener('click', () => {
-  state.laps = Number(b.dataset.laps); settings.laps = state.laps; saveSettings(settings); syncSeg('#laps-seg', 'laps', b.dataset.laps);
-}));
+const lapCounts=[1,2,3,5]
+function syncLaps(n){
+  for(const button of document.querySelectorAll('[data-laps]')){
+    const selected=Number(button.dataset.laps)===n
+    button.classList.toggle('on',selected)
+    button.setAttribute('aria-pressed',String(selected))
+  }
+  const label=n+(n===1?' lap':' laps')
+  $('#sprint').textContent='Quick race · '+label
+  $('#quick').textContent='🎀 Quick private date · '+label
+}
+for(const bar of document.querySelectorAll('.lap-pick')){
+  bar.innerHTML='<span>Laps</span>'+lapCounts.map(n=>'<button type="button" data-laps="'+n+'">'+n+'</button>').join('')
+}
+for(const button of document.querySelectorAll('[data-laps]')){
+  button.onclick=()=>{
+    const n=Number(button.dataset.laps)
+    if(state.mode==='finale'){
+      if(state.wantRematch.me||(state.kind==='online'&&!state.isHost))return
+      state.nextLaps=n
+      if(state.kind==='online')net?.send({t:'laps',round:state.round,laps:n})
+    }else state.laps=n
+    settings.laps=n;saveSettings(settings);syncLaps(n)
+  }
+}
+syncLaps(settings.laps)
 const lengthCache = new Map();
 function trackLength(def) {
   if (!lengthCache.has(def)) lengthCache.set(def, new THREE.CatmullRomCurve3(def.points.map(([x, z]) => new THREE.Vector3(x, 0, z)), true, 'centripetal').getLength());
@@ -610,7 +633,7 @@ function trackPicker(next,initial,prefix=''){
   }
   $('#close-places').onclick=()=>$('#places').close()
 }
-$('#named').onclick=()=>{stage=-1;
+$('#named').onclick=()=>{stage=-1;state.laps=settings.laps;syncLaps(state.laps);
   trackPicker($('#public-track'),'blossom')
   $('#name-box').showModal()
   $('#nickname').focus()
@@ -659,7 +682,7 @@ async function refreshHosts(){
 $('#refresh-rooms').onclick=refreshHosts
 setInterval(()=>{if(current==='#join'&&state.mode!=='lobby'&&!document.hidden&&!$('#host-list').textContent.startsWith('Looking'))refreshHosts()},8000)
 $('#quick').onclick=()=>{
-  Object.assign(state,{myCar:'mnki',trackId:'blossom',laps:1,gameMode:'ribbon'})
+  Object.assign(state,{myCar:'mnki',trackId:'blossom',laps:settings.laps,gameMode:'ribbon'})
   hostRace()
 }
 function roomView(repeat){
@@ -692,7 +715,7 @@ $('#btn-reunite').onclick=async()=>{
 const openKey='mnkiswan-public-ride'
 const alias=['Peach','Rose','Moon','Swift','Cherry','Sunny'][Math.floor(Math.random()*6)]+' '+(1000+crypto.getRandomValues(new Uint16Array(1))[0]%9000)
 const openRide=$('#solo-open')
-$('#solo-switch').lastChild.textContent=' '+alias+' · Allow invites'
+$('#solo-switch').lastChild.textContent=' '+alias+' · Invites'
 openRide.checked=window.saves.getItem(openKey)!=='off'
 openRide.onchange=()=>{syncIdle();window.saves.setItem(openKey,openRide.checked?'on':'off').catch(()=>{})}
 let idle=null,idleCode='',offerTimer,inviting=false,heldRace=false
@@ -855,7 +878,7 @@ function makeNet() {
       if (['racing', 'countdown', 'done', 'finale'].includes(state.mode)) {
         toast(reason);
         ribbon.clear(); state.kind = 'cpu-gone'; if (state.rival) { cars[state.rival.id].visible = false; state.rival.engine?.stop(); state.rival = null; }
-        $('#hud-rival').textContent = 'Your sweetheart disconnected'; $('#btn-rematch').disabled = true;
+        $('#partner-route').hidden=true;$('#hud-rival').textContent = 'Your sweetheart disconnected'; $('#btn-rematch').disabled = true;
       } else if(current==='#join'&&state.isHost){
         toMenu();toast('Partner left before the start')
       } else if (returning) { toMenu();toast('Could not reconnect. Try again or use a new code.');
@@ -985,12 +1008,13 @@ async function handleMessage(m) {
       await Promise.all([carsReady, loadWorld(state.trackId),session.breakReady]);
       if(net!==session||state.mode!=='lobby')return;
       if(m.canRemember){rememberPair();if(returning&&pairing)mergeHome(m.garden)}
-      state.round=crypto.getRandomValues(new Uint32Array(1))[0];net.send({ t: 'go',round:state.round,garden:pairing&&pairing===savedPair?.id?home():null }); startRace('online');
+      state.round=crypto.getRandomValues(new Uint32Array(1))[0];net.send({ t: 'go',round:state.round,laps:state.laps,garden:pairing&&pairing===savedPair?.id?home():null }); startRace('online');
       break;
     case 'go':
       if(!state.isHost && (state.mode==='lobby'||(state.mode==='finale'&&state.wantRematch.me&&state.round!==m.round))){
         if(state.mode==='lobby')rememberPair();
         if(pairing&&pairing===savedPair?.id)mergeHome(m.garden)
+        if(lapCounts.includes(m.laps))state.laps=m.laps
         state.round=m.round;startRace('online');
       }
       break;
@@ -1072,6 +1096,12 @@ async function handleMessage(m) {
       state.mode='lobby';endFinale();loader('Next Date · '+TRACKS[m.track].name)
       await loadWorld(m.track)
       if(net===session)net.send({t:'ready',canRemember:!!pairing,garden:returning&&pairing&&pairing===savedPair?.id?home():null,note:publicRace?'':myNote()})
+      break
+    case 'laps':
+      if(!state.isHost&&m.round===state.round&&lapCounts.includes(m.laps)){
+        state.nextLaps=m.laps
+        if(state.mode==='finale')syncLaps(m.laps)
+      }
       break
     case 'date':
       if(!state.isHost&&m.round===state.round&&Object.hasOwn(TRACKS,m.id)){
@@ -1236,6 +1266,7 @@ $('#end-now').onclick=()=>{
   if(state.second&&state.mode==='racing')finish(performance.now(),true)
 }
 function startRace(kind) {
+  state.nextLaps=state.laps
   clearSolo();state.cooldown=0;state.partialLap=false;state.dropIn=false
   winter?.dispose()
   winter=stage>=0?snowRun(scene,world.track,stage,particles):null
@@ -1253,6 +1284,8 @@ function startRace(kind) {
   Object.assign(state,{cup:null,drifts:0,boxes:0,cupDay:Math.floor(Date.now()/86400000),driver:driver()})
   $('#cup-result').textContent=$('#cup-hud').textContent=''
   $('#view-cup').hidden=kind!=='cpu'
+  $('#partner-route').hidden=kind!=='online'&&state.gameMode==='race'
+  $('#partner-route').textContent=NAME[other(state.myCar)]+' · 0%'
   rememberRace(state.trackId,state.gameMode)
   input.reset();
   funnel.begin({track:state.trackId,online:kind==='online',mode:state.gameMode,together:state.gameMode!=='race',
@@ -1404,6 +1437,11 @@ function startFinale() {
   winter?.dispose();stopEngines(); setItem(null); emotes.clear(); itemFx.clear();
   playMusic('next-to-you'); duet('finish');
   updateResults()
+  $('#again-laps').hidden=!!winter
+  const guest=state.kind==='online'&&!state.isHost
+  $('#again-laps span').textContent=guest?'Host laps':'Next race laps'
+  for(const button of document.querySelectorAll('#again-laps button'))button.disabled=guest
+  syncLaps(state.nextLaps)
   nextStop();sendDate()
   statsTab(false);panel(true);show('#results')
   $('#results .finale-panel').scrollTop=0
@@ -1517,11 +1555,12 @@ $('#btn-memory').onclick=()=>card(state,loveScore(),TRACKS[state.trackId].name,f
 
 $('#btn-rematch').addEventListener('click', async () => {
   if(state.wantRematch.me||window.raceAd||state.mode!=='finale')return
+  for(const b of document.querySelectorAll('#again-laps button'))b.disabled=true
   const session=net,kind=state.kind
   await betweenRaces()
   if(state.mode!=='finale'||session!==net||kind!==state.kind)return
   state.quickStart=true
-  if(kind!=='online')return startRace('cpu')
+  if(kind!=='online'){state.laps=state.nextLaps;return startRace('cpu')}
   $('#next-stop').disabled=true;$('#show-party').disabled=true;$('#see-progress').disabled=true;$('#double').disabled=true;$('#next-place').disabled=true;state.wantRematch.me = true; net?.send({ t: 'rematch',round:state.round });
   if (state.wantRematch.them) beginRematch(); else $('#result-status').textContent = 'Waiting for your sweetheart… 💗';
 });
@@ -1560,18 +1599,19 @@ $('#next-stop').onclick=()=>{
     return
   }
   if(!winter&&!canTravel(id))return
-  state.quickStart=true
+  state.quickStart=true;state.laps=state.nextLaps
   purpose='cpu';stopEngines();endFinale();state.mode='loading'
   if(winter){preview=(stage+1)%stops.length;launchSnow('solo')}
   else chooseTrack(id)
 }
 $('#btn-change-track').onclick=()=>{
   if(state.kind==='online'){if(!state.wantRematch.me)$('#next-place').onclick();return}
-  purpose='cpu';stopEngines();endFinale();state.mode='menu';showTracks()
+  state.laps=state.nextLaps;purpose='cpu';stopEngines();endFinale();state.mode='menu';showTracks()
 }
 function beginRematch() {
   if (!state.isHost) return;
   if(state.mode!=='finale'||!net)return
+  state.laps=state.nextLaps
   const id=$('#next-place').value
   if(id!==state.trackId && canTravel(id)){
     state.trackId=id
@@ -1580,7 +1620,7 @@ function beginRematch() {
     loadWorld(id)
     return
   }
-  state.round=crypto.getRandomValues(new Uint32Array(1))[0];net.send({ t: 'go',round:state.round,garden:pairing&&pairing===savedPair?.id?home():null }); startRace('online');
+  state.round=crypto.getRandomValues(new Uint32Array(1))[0];net.send({ t: 'go',round:state.round,laps:state.laps,garden:pairing&&pairing===savedPair?.id?home():null }); startRace('online');
 }
 
 // ---------- remote car: snapshot interpolation ----------
@@ -1973,6 +2013,10 @@ function raceFrame(now, dt) {
       hudText('#cup-hud',(state.cup?.score??points(state))+' pts · '+(done?'✓ Goal met':Math.min(n,state[key])+'/'+n+' '+label))
     }
     const fraction=me.laps.finished?1:Math.min(.999,Math.max(0,me.laps.progress()/state.laps))
+    if(r&&!$('#partner-route').hidden){
+      const value=r.finishTime!=null?100:Math.min(99,Math.max(0,Math.floor(100*(r.laps?.progress()??r.progress??0)/state.laps)))
+      hudText('#partner-route',NAME[r.id]+' · '+value+'%')
+    }
     $('#route-bar').style.transform='scaleX('+fraction+')'
     hudText('#percent',Math.floor(fraction*100)+'%')
     hudText('#hud-time',fmtTime(elapsed));

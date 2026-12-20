@@ -24,11 +24,11 @@
       <h1 class="logo">MNKISWAN <span>a love race</span></h1>
       <p class="couple-line" id="couple-line">Mnki ♥ Swan</p>
     </div>
-    <div class="panel menu-panel"><span class="version">v1.14.6</span>
+    <div class="panel menu-panel"><span class="version">v1.14.7</span>
       <button id="gift-box" hidden><span>🎁</span><strong></strong></button><div id="gift-note" role="status" hidden></div>
       <button id="winter">🎄 Christmas Chaos <small>Smash &amp; score →</small></button>
       <button id="tracker" aria-haspopup="dialog"><b id="my-level"></b><span class="progress-copy"><span id="my-next"></span><span class="steps" id="home-xp" role="img"></span></span><strong id="my-hearts"></strong><span aria-hidden="true">›</span></button>
-      <label id="solo-switch"><input type="checkbox" id="solo-open"> Online · Allow race invites</label>
+      <div class="pair-tools"><button id="couple-progress">💞 Couple progress</button><label id="solo-switch"><input type="checkbox" id="solo-open"> Online · Allow race invites</label></div>
       <button class="big hidden" id="btn-reunite" data-sfx>💞 Race together again</button>
       <div class="row">
         <button class="big" id="named">Host by name</button>
@@ -50,7 +50,7 @@
   <dialog id="journey" aria-labelledby="journey-title">
     <header><button id="close-journey" aria-label="Close progress">✕</button><small>MY PROGRESS</small><h2 id="journey-title"></h2>
     <div class="steps" id="detail-xp" role="img"></div><div id="tier"></div></header>
-    <div id="journey-stats"></div>
+    <div id="journey-stats"></div><button id="journey-pair">💞 Couple progress</button>
     <section><small>NEXT DATE</small><h3 id="goal-title"></h3><div id="goal-tip"></div><button id="journey-travel">Open passport</button></section>
     <section><small>TODAY’S CHALLENGE</small><h3 id="journey-task"></h3><div id="journey-tour"></div><button id="journey-daily"></button></section>
     <div id="journey-style"></div><button id="journey-karts">Visit kart shop</button>
@@ -65,7 +65,7 @@
         <small>Visit on consecutive days. Resets at midnight UTC.</small>
       </section>
       <section><div class="kart-art"></div><h3>Kart shop</h3><small>Choose a trim and boost trail for both drivers. The host chooses for online races.</small><div id="looks"></div></section>
-      <section><h3>Our Little World</h3><div id="garden"></div><small id="memories"></small><div id="decorate"></div></section>
+      <section><h3>Couple progress</h3><b id="shared-totals"></b><progress id="shared-bar" max="5" aria-label="Garden milestones"></progress><div id="shared-goal"></div><div id="garden"></div><small id="memories"></small><div id="decorate"></div></section>
       <section><h3>Our passport</h3><small id="history"></small><div id="routes"></div><p id="passport"></p><div id="badges"></div></section>
       <section><h3>Gifts &amp; upgrades</h3><img class="treasure" src="./src/present.webp" alt="Matching karts in a heart gift box"><div id="extras"></div><small>Only hearts picked up on the track count toward rankings.</small></section>
       <section id="story"><h3>A note from Mnki &amp; Swan</h3><p>We’re a couple from India and Poland. From Tree Village to the finish line, we make little adventures you can share, even when you’re miles apart.</p><small>What made you both laugh? What should we add for your next date? Tell us in the game page comments.</small><div id="poll"></div><button id="review" hidden>Leave a review</button></section>
@@ -76,7 +76,7 @@
   <section id="select" class="screen title-bg hidden">
     <h2>Who's driving?</h2>
     <p class="sub" id="select-sub">Your sweetheart gets the other car.</p>
-    <div id="solo-intro"><label class="driver">Racer name <input id="driver-name" maxlength="18" autocomplete="off" placeholder="Your nickname"></label><div id="solo-goal"></div><button id="sprint">Quick race · 1 lap</button></div>
+    <div class="lap-pick" id="setup-laps"></div><div id="solo-intro"><label class="driver">Racer name <input id="driver-name" maxlength="18" autocomplete="off" placeholder="Your nickname"></label><div id="solo-goal"></div><button id="sprint">Quick race · 1 lap</button></div>
     <button id="quick" class="big">🎀 Quick private date · 1 lap</button>
     <div class="cards">
       <button class="card mnki" data-car="mnki" data-sfx><img alt="" data-art="mnki-card"><span>Mnki</span></button>
@@ -109,7 +109,7 @@
     <h2>Where shall we go?</h2>
     <div class="track-cards" id="track-cards"></div>
     <div class="panel laps-panel">
-      <span>Laps</span>
+      <span>Race laps</span>
       <div class="seg" id="laps-seg"><button data-laps="1">1</button><button data-laps="2">2</button><button data-laps="3">3</button><button data-laps="5">5</button></div>
     </div>
     <button class="back" data-sfx>Back</button>
@@ -145,7 +145,7 @@
       <p>Racers can invite you by nickname. Use a nickname you’re happy to share.</p>
       <input id="nickname" required maxlength="18" autocomplete="off" enterkeyhint="go" placeholder="Your nickname" aria-label="Public nickname">
       <select id="public-mode" aria-label="Game mode"><option value="race">Love Race</option><option value="together">Together</option><option value="ribbon">Love Ribbon</option></select>
-      <button id="public-track" aria-label="Choose track"></button>
+      <div class="lap-pick" id="named-laps"></div><button id="public-track" aria-label="Choose track"></button>
       <button type="button" id="open-room">Open room ♥</button>
       <button type="button" id="close-name">Back</button>
     </div>
@@ -216,7 +216,7 @@
       <p class="sub" id="pause-note"></p>
       <button class="big" id="btn-resume" data-sfx>Resume</button>
       <button id="invite-live" hidden>Invite a racer</button>
-      <button id="btn-restart" data-sfx>Restart</button>
+      <button id="pause-couple">💞 Couple progress</button><button id="btn-restart" data-sfx>Restart</button>
       <button id="switch">Switch track · end this run</button><button id="btn-pause-settings" data-sfx>⚙ Settings</button>
       <button id="btn-quit" data-sfx>Quit to menu</button>
     </div>
@@ -244,7 +244,7 @@
         <details id="breakdown"><summary><b id="receipt-total"></b> · <span id="receipt-balance"></span> · Details</summary><div id="receipt-items"></div></details>
       </div>
       <div id="payout" role="status"></div>
-      <button id="next-place" class="ticket hidden" data-sfx></button>
+      <div id="again-laps" class="lap-pick"></div><button id="next-place" class="ticket hidden" data-sfx></button>
       <button id="next-stop" class="ticket hidden" data-sfx></button>
       <div class="row">
         <button class="big alt" id="btn-rematch" data-sfx>Race again</button><button id="btn-change-track" data-sfx>Track</button>
@@ -267,7 +267,7 @@
     <div id="banter" hidden><b></b><span></span></div>
     <div id="choice" hidden><strong></strong><button id="keep-going">Continue</button><button id="end-now">End race</button></div>
     <div class="hud-box left">
-      <canvas id="minimap" width="180" height="180"></canvas><div id="route-readout"><span id="route-bar"></span></div><div id="cup-hud"></div><div class="pos" id="hud-pos">1st</div>
+      <canvas id="minimap" width="180" height="180"></canvas><div id="route-readout"><span id="route-bar"></span></div><div id="partner-route" hidden></div><div id="cup-hud"></div><div class="pos" id="hud-pos">1st</div>
       <div><span class="label">Lap</span> <b id="hud-lap">1/3</b> <span id="percent"></span></div>
       <div><span class="label">Time</span> <b id="hud-time">0:00.00</b></div>
       <div class="small-line"><span class="label">Hearts</span> <b id="hud-hearts">0</b> <span class="label">· Best lap</span> <span id="hud-best">–</span></div>
