@@ -171,7 +171,7 @@ function disposeWorld(group) {
 const cars = {};
 const carsReady = Promise.all(Object.keys(CARS).map((id) => createCar(id).then((c) => { c.visible = false; scene.add(c); cars[id] = c; })));
 const firstWorld = loadWorld('blossom');
-Promise.all([carsReady, firstWorld]).then(() => { $('#loading').textContent = bridge.advertisement.isRewardedSupported?'Dates & shop · Watch an ad for a daily boost':'Earn hearts to unlock new places'; });
+Promise.all([carsReady, firstWorld]).then(() => { $('#loading').hidden=true; });
 
 // ---------- state ----------
 const state = {
@@ -897,12 +897,15 @@ function startRace(kind) {
   $('#hud-pos').classList.toggle('hidden', together);
   const best = getBest(state.trackId); $('#hud-best').textContent = best ? fmtTime(best.lap) : '–';
   $('#hud-hearts').textContent = '0';
+  $('#route-bar').style.transform='scaleX(0)'
+  $('#percent').textContent='0%'
+  $('#cup-hud').classList.remove('achieved')
 
   snapCamera();
   state.startAt = performance.now() + 5000; // 2 s intro sweep, then 3-2-1
   state.me.lapStart = state.startAt; if (state.rival?.laps) state.rival.lapStart = state.startAt;
   state.mode = 'countdown'; state.lastBeep = 4;
-  $('#btn-rematch').disabled = false; $('#result-status').textContent = '';
+  $('#see-progress').disabled=false;$('#btn-rematch').disabled = false; $('#result-status').textContent = '';
   const next=$('#next-place')
   next.classList.toggle('hidden',kind!=='online'||!state.isHost)
   next.disabled=false
@@ -949,7 +952,7 @@ function finish(now) {
   if(state.kind==='cpu'){
     const run=state.cup=logRun(state,!together&&won)
     const [key,n]=mission(state.cupDay)
-    const note=state.driver+' • +'+run.score+' pts'+(run.record?' • Personal best!':'')+(state[key]>=n?' • Goal +100 included':'')
+    const note=state.driver+' · +'+run.score+' pts'+(run.record?' · Best run!':'')+(state[key]>=n?' · +100 goal included':'')
     const box=$('#cup-result')
     box.textContent=note+' • Sending…'
     submitCup(run.score).then(msg=>{if(state.cup===run)box.textContent=note+' • '+msg})
@@ -974,6 +977,7 @@ async function startFinale() {
   finale = await createFinale(scene, world, cars, ambience, dance(), state.trim);
   updateResults();
   show('#results');
+  $('#results .finale-panel').scrollTop=0
 
 }
 
@@ -984,7 +988,7 @@ function updateResults() {
   if(!state.recorded&&r&&r.finishTime!==null&&state.kind==='online'&&pairing&&pairing===savedPair?.id){
     state.recorded=true
     plant(state.trackId,state.hearts+state.partnerHearts)
-    $('#payout').textContent+=' · Garden date '+home().dates+' ♥'
+    $('#payout').textContent+=($('#payout').textContent?' · ':'')+'Garden date '+home().dates+' ♥'
   }
   let title;
   if (state.gameMode !== 'race') {
@@ -1018,7 +1022,7 @@ $('#btn-memory').onclick=()=>card(state,loveScore(),TRACKS[state.trackId].name,f
 $('#btn-rematch').addEventListener('click', () => {
   if (state.kind !== 'online') { return betweenRaces(()=>startRace('cpu')); }
   if(state.wantRematch.me)return
-  $('#double').disabled=true;$('#next-place').disabled=true;state.wantRematch.me = true; net?.send({ t: 'rematch' });
+  $('#see-progress').disabled=true;$('#double').disabled=true;$('#next-place').disabled=true;state.wantRematch.me = true; net?.send({ t: 'rematch' });
   if (state.wantRematch.them) beginRematch(); else $('#result-status').textContent = 'Waiting for your sweetheart… 💗';
 });
 $('#btn-change-track').addEventListener('click', () => betweenRaces(()=>{ purpose = 'cpu'; stopEngines(); endFinale(); state.mode = 'menu'; showTracks(); }));
@@ -1362,8 +1366,13 @@ function raceFrame(now, dt) {
     const elapsed = state.mode === 'countdown' ? 0 : (state.finishTime ?? now - state.startAt);
     if(state.kind==='cpu'){
       const [key,n,label]=mission(state.cupDay)
-      $('#cup-hud').textContent=(state.cup?.score??points(state))+' pts · '+Math.min(n,state[key])+'/'+n+' '+label
+      const done=state[key]>=n
+      $('#cup-hud').classList.toggle('achieved',done)
+      $('#cup-hud').textContent=(state.cup?.score??points(state))+' pts · '+(done?'✓ Goal met':Math.min(n,state[key])+'/'+n+' '+label)
     }
+    const fraction=me.laps.finished?1:Math.min(.999,Math.max(0,me.laps.progress()/state.laps))
+    $('#route-bar').style.transform='scaleX('+fraction+')'
+    $('#percent').textContent=Math.floor(fraction*100)+'%'
     $('#hud-time').textContent = fmtTime(elapsed);
     $('#hud-lap').textContent = `${Math.min(me.laps.lap + 1, state.laps)}/${state.laps}`;
     const kmh = Math.abs(me.driving.speed) * 3.6;

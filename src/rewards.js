@@ -36,7 +36,9 @@ function showJournal(){
 showJournal()
 const ad=bridge.advertisement, pay=bridge.payments
 const shop=$('#dates'), status=$('#date-status')
-setupAlbum(shop)
+const selectPage=setupAlbum(shop)
+import {bindJourney,refreshJourney,receipt} from './journey.js'
+bindJourney(openBook)
 const products={wings_pack:'Orchid, Aurora & Pearl wings',forever_pass:'Remove automatic ads',wedding_pack:'Wedding gold + dance'}
 let catalog=[], purchases=[], pending=null, lastRace, noAds=false, paidReady=!pay?.isSupported
 export const look=()=>p.style
@@ -72,7 +74,8 @@ function refresh(){
   }))
   $('#rainbow-task').textContent=p.rainbowDay===today()?'✓ Rainbow date':'Finish with a rainbow boost · +10 ♥'
   const day=today()
-  $('#btn-dates').textContent='♥ '+p.wallet+' · Dates & shop'+(p.day===day?'':' 🎁')
+  refreshJourney(p)
+  $('#btn-dates').textContent='Date book'+(p.day===day?'':' 🎁')
   $('#balance').textContent=p.wallet+' ♥'
   $('#rank').textContent='Bond level '+level(p)+' · '+(3-xp(p)%3)+' XP to go'
   $('#bond').value=xp(p)%3
@@ -173,7 +176,11 @@ function settle(state){
 }
 ad.on(bridge.EVENT_NAME.REWARDED_STATE_CHANGED,settle)
 shop.oncancel=e=>{if(pending)e.preventDefault()}
-$('#btn-dates').onclick=()=>{status.textContent='';refresh();shop.showModal();shop.scrollTop=0}
+function openBook(page=0){
+  status.textContent='';refresh();selectPage(page);shop.showModal();shop.scrollTop=0
+  shop.querySelector('.book-nav').scrollLeft=0
+}
+$('#btn-dates').onclick=()=>openBook()
 $('#close-dates').onclick=()=>shop.close()
 $('#claim').onclick=()=>{
   const n=claim(p,today())
@@ -183,21 +190,24 @@ export function finishDate(stats){
   if(stats.online&&stats.together&&stats.paired){
     p.records[stats.track]=Math.max(p.records[stats.track]||0,stats.love)
   }
+  const oldLevel=level(p),locked=Object.keys(TRACKS).filter(id=>!canTravel(id))
   lastRace=complete(p,stats,today())
   trackEvent('race_completed',{track:stats.track,online:stats.online,together:stats.together,hearts:stats.hearts})
   save()
-  const {earned,bonus,events}=lastRace
-  $('#payout').textContent='+'+(earned+bonus)+' ♥ · +1 XP · Lv '+level(p)+' · '+p.wallet+' banked'+(events.length?' · '+events.join(' · '):'')
+  const {earned}=lastRace
+  receipt(p,oldLevel,locked,lastRace)
+  $('#payout').textContent=''
   const double=$('#double')
   double.disabled=false
   double.classList.toggle('hidden',!ad.isRewardedSupported)
   const gift=earned+10
   double.textContent='🎁 Watch an ad for +'+gift+' ♥ · '+(stats.online?'Matching kart fund':'Kart shop bonus')
-  if(!ad.isRewardedSupported)$('#payout').textContent+=' · Video bonus unavailable'
+  if(!ad.isRewardedSupported)$('#payout').textContent='Video bonus unavailable'
   const race=lastRace
   double.onclick=()=>reward('double_hearts',()=>{
     if(race!==lastRace||race.doubled)return
     race.doubled=true;p.wallet+=gift;double.classList.add('hidden')
+    $('#receipt-balance').textContent=p.wallet.toLocaleString()+' ♥ in wallet'
     $('#payout').textContent='Gift opened! +'+gift+' ♥ · '+p.wallet+' banked'
   })
 }

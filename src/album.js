@@ -52,4 +52,5 @@ export function setupAlbum(shop){
    sections[i].querySelector('h3').after(copy)
  })
  select(0)
+ return select
 }

@@ -171,3 +171,91 @@ body.touch-ui #hud #rear{z-index:4;min-height:44px;min-width:56px}
 body.touch-ui #hud #item-icon{font-size:32px;transform:translateY(-6px)}
 body.touch-ui #hud #item-key{bottom:2px;right:0;width:100%;text-align:center}
 body.touch-ui #hud #banner{font-size:clamp(15px,4vw,22px)}
+/* Shared level meter and reward receipt */
+.steps{display:block;height:10px;border-radius:10px;background:#35163382;overflow:hidden;position:relative;box-shadow:inset 0 1px 3px #36132d66}
+.steps:before,.steps:after{content:"";position:absolute;inset:0}
+.steps:before{width:var(--fill);background:linear-gradient(#fff5b5,#ffbd3b);transition:width .45s ease-out}
+.steps:after{background:linear-gradient(90deg,transparent 33%,#58203b 33% 34%,transparent 34% 66%,#58203b 66% 67%,transparent 67%)}
+#menu .menu-panel #tracker{display:flex;align-items:center;gap:12px;padding:6px 14px;width:min(490px,94vw);border-radius:20px;background:linear-gradient(125deg,#571f43,#391634);border:1px solid #ffcaa2;box-shadow:0 4px 10px #40143354;color:#fffbeb;font-size:15px;text-shadow:none}
+#tracker b{background:#ffcf6b;color:#682647;border-radius:14px;padding:6px 10px}
+#tracker strong{color:#ffb7c4}
+#tracker .progress-copy{flex:1;min-width:0;text-align:left}
+#my-next{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;margin-bottom:4px}
+#tracker .steps{height:7px;background:#ffffff35}
+#menu .menu-panel{gap:11px}
+#menu .title-block{height:calc(100% - clamp(171px,28dvh,205px))}
+#menu .menu-panel #save-warning{font-size:11px}
+#journey{font:inherit;margin:auto;width:min(440px,94vw);max-height:92dvh;padding:0 0 18px;color:#582041;background:#fff3db;border:3px solid #ffe1a7;border-radius:25px;overflow:auto;overscroll-behavior:contain;text-align:center;box-shadow:0 14px 55px #31102877}
+#journey::backdrop{background:#30122db5;backdrop-filter:blur(5px)}
+#journey header,#receipt{background:linear-gradient(135deg,#862750,#40183c);padding:18px;color:white}
+#journey header{position:relative}
+#journey small{letter-spacing:2px;font-weight:700;font-size:12px}
+#journey h2{margin:4px 0 10px;color:#fff3b4;font-size:30px;text-shadow:none}
+#journey button{padding:9px 18px;margin-top:9px;font-size:15px;color:white;background:var(--sea);box-shadow:0 3px #075564}
+#journey #close-journey{position:absolute;right:11px;top:10px;margin:0;background:#ffffff22;border:1px solid #fff6;box-shadow:none;width:40px;height:40px;padding:0}
+#journey #tier{margin-top:8px;font-size:14px}
+#journey-stats{display:grid;grid-template-columns:repeat(4,1fr);font-size:13px;padding:14px 5px 0;gap:2px}
+#journey-stats strong{display:block;font-size:clamp(15px,4.6vw,21px);color:#b82656;overflow-wrap:anywhere}
+#journey section{margin:13px;background:white;padding:15px 10px;border-radius:16px;font-size:14px;border:1px solid #ffd6b3}
+#journey h3{margin:5px;color:#94204b;font-size:19px}
+#journey #journey-daily{background:var(--red);box-shadow:0 3px #932446}
+#journey-save{font-size:13px;margin:12px 12px 0}
+#route-readout{height:5px;border-radius:7px;background:#fff3;overflow:hidden;margin:2px 0 5px}
+#route-bar{display:block;height:100%;background:linear-gradient(90deg,#ff799c,#ffe079);transform-origin:left;transition:transform .15s linear}
+#percent{color:#ffdb8b;font-size:12px}
+#cup-hud.achieved{color:#80ffdc}
+#results #receipt{width:100%;border-radius:16px;padding:10px 14px;font-size:14px}
+#receipt>div:first-child{display:flex;justify-content:space-between;align-items:center;gap:6px}
+#receipt-title,#receipt-total,#receipt-next.fresh{color:#ffdc80}
+#race-xp{margin:6px 0;background:#fff3}
+#receipt summary{cursor:pointer;margin-top:6px}
+#receipt-items{color:#ffdac8;font-size:13px;padding:6px 0}
+#results #payout:empty,#cup-result:empty,#result-status:empty{display:none}
+#results .finale-panel{gap:7px;max-height:92dvh;overscroll-behavior:contain}
+#results .row{flex-wrap:wrap;justify-content:center}
+#results .row button{font-size:14px;padding:8px 11px}
+#results .win-art{height:54px;width:auto;aspect-ratio:1.55;margin:0 auto}
+@media(max-height:680px){#results .win-art{display:none}}
+@media(max-height:540px) and (orientation:landscape){
+ #menu .menu-panel{gap:8px}
+ #menu .title-block{height:calc(100% - 129px)}
+ #menu .menu-panel #tracker{font-size:12px;padding:3px 12px;width:min(380px,90vw)}
+ #tracker b{padding:4px 8px}
+ #tracker .steps{height:4px}
+ #menu:has(#save-warning:not([hidden])) .title-block{height:calc(100% - 143px)}
+}
+@media(max-aspect-ratio:6/5){
+ #menu .title-block{height:calc(100% - 213px)}
+}
+@media(max-width:530px) and (orientation:portrait){
+ #menu .title-block{height:calc(100% - clamp(260px,42dvh,345px))}
+ #menu .menu-panel{min-height:clamp(260px,42dvh,345px);gap:11px;justify-content:center}
+ #menu .menu-panel .row{width:min(98%,400px);flex-wrap:wrap;justify-content:center;gap:9px}
+ #menu .menu-panel #tracker{font-size:13px;padding:7px 9px;gap:7px}
+ #menu .menu-panel button.big{font-size:clamp(14px,4.35vw,18px);padding:10px 12px}
+ #menu .menu-panel #btn-cpu{width:96%}
+ #menu .menu-panel .row:last-of-type button{width:46%;margin:0;font-size:14px;padding:8px 4px}
+ #menu .menu-panel #save-warning{font-size:10px}
+ #results .row button{font-size:13px;padding:8px}
+ #results #receipt{padding:10px;font-size:13px}
+}
+@media(prefers-reduced-motion:no-preference){
+ @keyframes lift-in{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
+ @keyframes earn{from{width:var(--before)}to{width:var(--fill)}}
+ @keyframes promote{0%{width:var(--before)}55%,75%{width:100%}100%{width:0}}
+ #journey[open],#results:not(.hidden) .finale-panel,#dates[open] main section:not([hidden]){animation:lift-in .22s ease-out}
+ #results:not(.hidden) #race-xp:before{animation:earn .65s .15s ease-out both}
+ #results:not(.hidden) #race-xp.levelled:before{animation-name:promote;animation-duration:1.25s}
+}
+@media(prefers-reduced-motion:reduce){.steps:before,#route-bar{transition:none}}
+#results .win-art{width:166px;aspect-ratio:530/178;height:auto}
+#results .row #btn-rematch{font-size:16px;padding:10px 16px}
+#results #double{font-size:14px;margin-top:6px}
+#results #next-place{max-width:48vw}
+#results #receipt-next{font-size:15px}
+#results #receipt summary{padding-block:4px}
+#results #cup-result:not(:empty){font-size:14px;margin:1px auto;text-align:center}
+#results #receipt-title{font-size:16px}
+#journey button:focus-visible,#menu #tracker:focus-visible,#results summary:focus-visible{outline:3px solid #39dad3;outline-offset:3px}
+@media(max-height:520px){#results .finale-panel{gap:4px;padding:8px 14px}#results #result-lines{display:flex;justify-content:center;gap:4px 12px;flex-wrap:wrap}#menu .menu-panel{gap:7px}}
+@media(max-width:355px){#menu .menu-panel .row:last-of-type button{font-size:12px}#results .row #btn-rematch{font-size:13px;padding:8px}#results #receipt-title{font-size:13px}}

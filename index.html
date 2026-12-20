@@ -24,7 +24,8 @@
       <h1 class="logo">MNKISWAN <span>a love race</span></h1>
       <p class="couple-line" id="couple-line">Mnki ♥ Swan</p>
     </div>
-    <div class="panel menu-panel"><span class="version">v1.8.0</span>
+    <div class="panel menu-panel"><span class="version">v1.9.0</span>
+      <button id="tracker" aria-haspopup="dialog"><b id="my-level"></b><span class="progress-copy"><span id="my-next"></span><span class="steps" id="home-xp" role="img"></span></span><strong id="my-hearts"></strong><span aria-hidden="true">›</span></button>
       <button class="big hidden" id="btn-reunite" data-sfx>💞 Race together again</button>
       <div class="row">
         <button class="big" id="named">Host by name</button>
@@ -42,6 +43,15 @@
     </div>
   </section>
 
+  <dialog id="journey" aria-labelledby="journey-title">
+    <header><button id="close-journey" aria-label="Close progress">✕</button><small>MY PROGRESS</small><h2 id="journey-title"></h2>
+    <div class="steps" id="detail-xp" role="img"></div><div id="tier"></div></header>
+    <div id="journey-stats"></div>
+    <section><small>NEXT STOP</small><h3 id="goal-title"></h3><div id="goal-tip"></div><button id="journey-travel">Open passport</button></section>
+    <section><small>TODAY’S CHALLENGE</small><h3 id="journey-task"></h3><div id="journey-tour"></div><button id="journey-daily"></button></section>
+    <div id="journey-style"></div><button id="journey-karts">Visit kart shop</button>
+    <p id="journey-save" hidden>Storage unavailable. Progress may only last this session.</p>
+  </dialog>
   <dialog id="hearts"><div class="cup-art"></div><h2>Leaderboards</h2><label class="driver">Racer name <input id="rank-name" autocomplete="off" placeholder="Your nickname" maxlength="18"></label><small id="identity"></small><div id="personal"></div><button id="solo-tab">Solo Cup</button><button id="players">Hearts</button> <button id="couples">Our duo</button><p></p><select aria-label="Ranking period"><option value="permanent">All time</option><option value="daily">Today</option><option value="weekly">This week</option><option value="monthly">This month</option></select><ol></ol><button id="close-ranks">Back</button></dialog>
   <dialog id="dates" aria-labelledby="date-title">
     <header><h2 id="date-title">Date book</h2><strong id="balance"></strong><button id="close-dates" aria-label="Close date book">✕</button></header>
@@ -202,15 +212,21 @@
     <div class="panel finale-panel">
       <div class="win-art"></div><h2 id="result-title">Finished!</h2>
       <div id="cup-result"></div><div id="result-lines"></div>
-      <div id="payout" role="status"></div><button class="hidden" id="double" type="button"></button>
-      <div class="row">
-        <button id="view-cup">Ranks</button><button class="big" id="btn-memory" data-sfx>♥ Race card</button>
-        <button class="big alt" id="btn-rematch" data-sfx>Race again</button>
+      <div id="receipt">
+        <div><strong id="receipt-title"></strong><span id="receipt-xp"></span></div>
+        <div class="steps" id="race-xp" role="img"></div><div id="receipt-next"></div>
+        <details id="breakdown"><summary><b id="receipt-total"></b> · <span id="receipt-balance"></span> · Details</summary><div id="receipt-items"></div></details>
       </div>
+      <div id="payout" role="status"></div>
       <div class="row">
-        <select id="next-place" aria-label="Next online track"></select><button id="btn-change-track" data-sfx>Another place</button>
+        <button class="big alt" id="btn-rematch" data-sfx>Race again</button><select id="next-place" aria-label="Next online track"></select><button id="btn-change-track" data-sfx>Another place</button>
         <button id="btn-menu" data-sfx>Menu</button>
       </div>
+      <div class="row">
+        <button id="see-progress">Progress</button><button id="view-cup">Ranks</button><button class="big" id="btn-memory" data-sfx>♥ Race card</button>
+        
+      </div>
+      <button class="hidden" id="double" type="button"></button>
       <p class="status" id="result-status"></p>
     </div>
   </section>
@@ -221,8 +237,8 @@
   <!-- In-race HUD -->
   <div id="hud" class="hidden">
     <div class="hud-box left">
-      <div id="cup-hud"></div><div class="pos" id="hud-pos">1st</div>
-      <div><span class="label">Lap</span> <b id="hud-lap">1/3</b></div>
+      <div id="route-readout"><span id="route-bar"></span></div><div id="cup-hud"></div><div class="pos" id="hud-pos">1st</div>
+      <div><span class="label">Lap</span> <b id="hud-lap">1/3</b> <span id="percent"></span></div>
       <div><span class="label">Time</span> <b id="hud-time">0:00.00</b></div>
       <div class="small-line"><span class="label">Hearts</span> <b id="hud-hearts">0</b> <span class="label">· Best lap</span> <span id="hud-best">–</span></div>
     </div>

@@ -90,3 +90,11 @@ export function boost(p,day){
   if(p.boostDay===day)return false
   p.boostDay=day;p.boosts++;p.wallet+=10;return true
 }
+
+// Show the nearest guaranteed unlock even when a player has bought routes early.
+export function milestone(p){
+  const remaining=Object.entries(routes).filter(([id])=>!accessible(p,id))
+    .map(([id,[cost,lv]])=>({id,cost,left:3*(lv-1)-xp(p),unit:'XP'}))
+  if(!accessible(p,'moon'))remaining.unshift({id:'moon',left:2-p.races,unit:'race'})
+  return remaining.sort((a,b)=>a.left-b.left)[0]||null
+}
