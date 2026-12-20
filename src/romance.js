@@ -11,7 +11,7 @@ export function heartShape(s = 1) {
   return h;
 }
 function heartGeometry(s) {
-  const g = new THREE.ExtrudeGeometry(heartShape(s), { depth: 0.22 * s, bevelEnabled: true, bevelSize: 0.12 * s, bevelThickness: 0.12 * s, bevelSegments: 3, curveSegments: 14 });
+  const g = new THREE.ExtrudeGeometry(heartShape(s), { depth: 0.22 * s, bevelEnabled: true, bevelSize: 0.12 * s, bevelThickness: 0.12 * s, bevelSegments: 1, curveSegments: 8 });
   g.center(); return g;
 }
 // Always bright pink, whatever the lighting (no black silhouettes against the sun).
@@ -23,7 +23,7 @@ function rose(){
     const a=i*Math.PI/40,r=.46+.12*Math.cos(a*6)
     flower.lineTo(Math.sin(a)*r,Math.cos(a)*r)
   }
-  return new THREE.ExtrudeGeometry(flower,{depth:.1,bevelThickness:.05,bevelSize:.05})
+  return new THREE.ExtrudeGeometry(flower,{depth:.1,bevelSegments:1,bevelThickness:.05,bevelSize:.05})
 }
 export const ITEMS = {
   broken:{icon:'💔',name:'Reverse steering · 1s'},
@@ -60,7 +60,7 @@ export function createCollectibles(scene) {
 
     // Love boxes: rows of three across the road in all modes.
     if (['race','ribbon','together'].includes(mode)) {
-      const body = new RoundedBoxGeometry(1.3, 1.3, 1.3, 3, 0.2);
+      const body = new RoundedBoxGeometry(1.3, 1.3, 1.3, 1, 0.2);
       const bodyMat = new THREE.MeshPhysicalMaterial({ color: 0xffd1e3, roughness: 0.2, transmission: 0.0, clearcoat: 1, emissive: 0xff7fae, emissiveIntensity: 0.35 });
       const ribbonMat = new THREE.MeshStandardMaterial({ color: 0xffd34d, metalness: 0.6, roughness: 0.3, emissive: 0xffb300, emissiveIntensity: 0.3 });
       const rib1 = new THREE.BoxGeometry(1.36, 1.36, 0.22), rib2 = new THREE.BoxGeometry(0.22, 1.36, 1.36);

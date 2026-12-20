@@ -115,7 +115,27 @@ export function createTerrain(group, track, def, quality) {
   geo.computeVertexNormals();
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.97, map: detailTexture() });
   mat.map.repeat.set(SIZE / 6, SIZE / 6);
-  const ground = new THREE.Mesh(geo, mat); ground.receiveShadow = true; ground.userData.road = true; group.add(ground);
+  // Split the index only. Shared normals and vertices keep all tile edges seamless.
+  // Explicit bounds let Three skip the hills behind the camera.
+  const stride = Math.ceil(SEG / 5)
+  const point = new THREE.Vector3()
+  for(let z=0;z<SEG;z+=stride)for(let x=0;x<SEG;x+=stride){
+    const tile = new THREE.BufferGeometry()
+    for(const [name,attribute] of Object.entries(geo.attributes))tile.setAttribute(name,attribute)
+    const indices=[],bounds=new THREE.Box3()
+    const endX=Math.min(SEG,x+stride),endZ=Math.min(SEG,z+stride)
+    for(let row=z;row<=endZ;row++){
+      for(let col=x;col<=endX;col++)bounds.expandByPoint(point.fromBufferAttribute(pos,row*(SEG+1)+col))
+      if(row<endZ)indices.push(...geo.index.array.subarray(6*(row*SEG+x),6*(row*SEG+endX)))
+    }
+    tile.setIndex(indices)
+    tile.boundingBox=bounds
+    tile.boundingSphere=bounds.getBoundingSphere(new THREE.Sphere())
+    const ground = new THREE.Mesh(tile, mat)
+    ground.receiveShadow = true
+    ground.userData.road = true
+    group.add(ground)
+  }
 
   const heightAt = (x, z) => { const f = field(x, z); return terrainHeight(x, z, f.d, env, f.ry); };
   const update = [];

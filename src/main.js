@@ -1,3 +1,4 @@
+import {conversation} from './patter.js'
 import {poster} from './posters.js'
 import {paginate} from './pages.js'
 import {driver,stats,saveDriver,logRun} from './rewards.js'
@@ -581,6 +582,11 @@ function makeNet() {
         $('#btn-rematch').disabled=true;$('#result-status').textContent='Partner left · Return to menu'
         return
       }
+      if(state.second && state.mode==='racing'){
+        $('#btn-rematch').disabled=true
+        toast('Partner left · You can still finish')
+        return
+      }
       if (['racing', 'countdown', 'done', 'finale'].includes(state.mode)) {
         toast(reason);
         ribbon.clear(); state.kind = 'cpu-gone'; if (state.rival) { cars[state.rival.id].visible = false; state.rival.engine?.stop(); state.rival = null; }
@@ -722,20 +728,36 @@ async function handleMessage(m) {
     }
     case 'ping': net.send({ t: 'pong', ts: m.ts }); break;
     case 'pong': clock.rtt = performance.now() - m.ts; break;
+    case 'still-racing':
+      if(m.round===state.round&&state.finishTime!==null&&r&&!r.stopped&&r.finishTime===null){
+        state.ack=true
+        if(!state.wantRematch.me)$('#result-status').textContent=NAME[r.id]+' is still racing 💗'
+      }
+      break
     case 'finish': {
       if(!r||m.round!==state.round||!['racing','countdown','done','finale'].includes(state.mode)||!Number.isFinite(m.time)||m.time<=0)return
+      if(m.crossed===false&&state.finishTime===null)return
       if(Number.isInteger(m.hearts)&&m.hearts>=0&&m.hearts<10000)state.partnerHearts=m.hearts
       if(Number.isFinite(m.love))state.partnerLove=Math.min(100,Math.max(0,m.love))
-      if(Number.isFinite(m.distance))r.stoppedAt=Math.max(0,Math.min(99,Math.floor(m.distance)))
-      if(!m.reply){
-        r.finishTime=m.time
-        if(state.finishTime===null)finish(performance.now(),true)
-        else updateResults()
-        session.send(finishPacket(true))
-      }else if(state.finishTime!==null){
+      if(m.crossed===false){
+        r.stopped=true
+        if(Number.isFinite(m.distance))r.stoppedAt=Math.max(0,Math.min(99,Math.floor(m.distance)))
+      }else r.finishTime=m.time
+      if(m.second)r.second=true
+      if(state.finishTime===null){
+        if(!state.second){
+          state.second=true
+          $('#choice strong').textContent=NAME[r.id]+' finished! Keep going?'
+          $('#choice').hidden=false
+          cars[r.id].visible=false
+          r.engine.stop();r.v=0;state.me.driving.slipstream=0
+          state.moment=0;state.loveBonus='';ribbon.clear()
+        }
+        session.send({t:'still-racing',round:state.round})
+      }else{
         state.confirmed=true
-        if(m.crossed)r.finishTime=m.time
-        else r.stopped=true
+        if(!m.reply)session.send(finishPacket(true))
+        if(state.ack&&!state.wantRematch.me&&!state.wantRematch.them)$('#result-status').textContent=NAME[r.id]+(r.stopped?' ended the race':' finished! 💞')
         updateResults()
       }
       break
@@ -906,7 +928,18 @@ function cpuItems(r, dt) {
 function stopEngines() { ribbon.clear(); $('#souvenir').close(); state.me?.engine.stop(); state.rival?.engine?.stop(); }
 const enginePitch = (id) => (id === 'mnki' ? 1 : 1.12);
 
+let dialogue
+$('#keep-going').onclick=()=>$('#choice').classList.add('small')
+$('#end-now').onclick=()=>{
+  if(state.second&&state.mode==='racing')finish(performance.now(),true)
+}
 function startRace(kind) {
+  state.ack=state.second=false;state.lastCount=0;state.talkAt=state.passAt=state.heartAt=undefined
+  $('#choice').hidden=$('#banter').hidden=true
+  $('#choice').classList.remove('small')
+  dialogue=kind==='cpu'?conversation($('#banter'),window.saves):null
+  perf.n=perf.t=0
+
   Object.assign(state,{confirmed:false,stopped:false,kisses:0,nearTime:0,moment:0,momentWait:0,reaction:0,bumps:0,partnerHearts:0,rainbows:0,handTime:0,bond:{energy:0,cool:0,spin:0,roses:0,next:0},recorded:false})
   Object.assign(state,{cup:null,drifts:0,boxes:0,cupDay:Math.floor(Date.now()/86400000),driver:driver()})
   $('#cup-result').textContent=$('#cup-hud').textContent=''
@@ -995,12 +1028,13 @@ function onLap(me, now) {
 }
 
 function finishPacket(reply){
-  return {t:'finish',round:state.round,time:state.finishTime,hearts:state.hearts,love:state.love,reply,crossed:!state.stopped,distance:100*state.me.laps.progress()/state.laps}
+  return {t:'finish',second:state.second,round:state.round,time:state.finishTime,hearts:state.hearts,love:state.love,reply,crossed:!state.stopped,distance:100*state.me.laps.progress()/state.laps}
 }
 function finish(now,stopped=false) {
   if(state.finishTime!==null)return
   state.stopped=stopped
-  state.confirmed=stopped
+  state.confirmed=false
+  $('#choice').hidden=$('#banter').hidden=true
   state.paused=false
   input.reset()
   addHearts(state.hearts);
@@ -1009,11 +1043,11 @@ function finish(now,stopped=false) {
     anniversary:storyInfo().anniversary,track:state.trackId});
   state.finishTime = stopped?state.rival.finishTime:Math.max(1,now - state.startAt);
   state.mode = 'done';
-  if(state.kind==='online'&&!stopped){
+  if(state.kind==='online'){
     const race=state.me,packet=finishPacket(false)
     net?.send(packet)
     for(const ms of [450,1400,3200,6500])setTimeout(()=>{
-      if(state.me===race&&state.round===packet.round&&!state.confirmed&&state.kind==='online')net?.send(packet)
+      if(state.me===race&&state.round===packet.round&&!state.confirmed&&!state.ack&&state.kind==='online')net?.send(packet)
     },ms)
   }
   if(state.kind==='online'&&current!==null)show(null)
@@ -1104,8 +1138,8 @@ function updateResults() {
   } else {
     const rn = r ? NAME[r.id] + (state.kind === 'cpu' ? ' (CPU)' : '') : '';
     title = !r || amAhead() ? `${me} wins! 🏆` : `${rn} wins! 🏆`;
-    lines.push(`<div>${me}: ${state.stopped?Math.min(99,Math.max(0,Math.floor(state.me.laps.progress()*100/state.laps)))+'% at finish':fmtTime(state.finishTime)}${state.me.bestLap ? ` <small>(best lap ${fmtTime(state.me.bestLap)})</small>` : ''}</div>`);
-    if (r) lines.push(`<div>${rn}: ${r.finishTime === null ? (r.stoppedAt??Math.min(99,Math.max(0,Math.floor((r.progress||0)*100/state.laps))))+'% at finish' : `${r.estimated ? '≈ ' : ''}${fmtTime(r.finishTime)}`}</div>`);
+    lines.push(`<div>${me}: ${state.stopped?Math.min(99,Math.max(0,Math.floor(state.me.laps.progress()*100/state.laps)))+'% completed':fmtTime(state.finishTime)}${state.me.bestLap ? ` <small>(best lap ${fmtTime(state.me.bestLap)})</small>` : ''}</div>`);
+    if (r) lines.push(`<div>${rn}: ${r.finishTime === null ? !r.stopped?'Still racing…':(r.stoppedAt??Math.min(99,Math.max(0,Math.floor((r.progress||0)*100/state.laps))))+'% completed' : `${r.estimated ? '≈ ' : ''}${fmtTime(r.finishTime)}`}</div>`);
     lines.push(`<div>💗 ${state.hearts} hearts collected</div>`);
   }
   if(state.kisses||state.bumps||state.handTime>=1)lines.push('<div>💋 '+state.kisses+' kisses · '+state.bumps+' bumps · '+state.handTime.toFixed(1)+'s hand in hand</div>')
@@ -1117,7 +1151,8 @@ function updateResults() {
 function amAhead() {
   const r = state.rival, mine = state.finishTime;
   if (!r) return !state.stopped;
-  if(state.stopped)return false
+  if(state.stopped||state.second)return false
+  if(r.second)return true
   if (mine !== null && r.finishTime !== null) return mine===r.finishTime?state.isHost:mine<r.finishTime;
   if (mine !== null || r.finishTime !== null) return mine !== null;
   const rp = r.laps ? r.laps.progress() : r.progress;
@@ -1251,7 +1286,7 @@ function drawMinimap() {
   mm.clearRect(0, 0, 180, 180);
   mm.lineWidth = 7; mm.strokeStyle = '#fff2f6cc'; mm.lineJoin = 'round'; mm.stroke(minimapPath);
   const dot = (car, color) => { const [x, y] = P(car.position.x, car.position.z); mm.beginPath(); mm.arc(x, y, 6, 0, 7); mm.fillStyle = color; mm.fill(); mm.lineWidth = 2; mm.strokeStyle = '#000'; mm.stroke(); };
-  if (state.rival) dot(cars[state.rival.id], CARS[state.rival.id].color);
+  if (state.rival&&!state.second) dot(cars[state.rival.id], CARS[state.rival.id].color);
   dot(cars[state.myCar], CARS[state.myCar].color);
 }
 
@@ -1281,11 +1316,11 @@ renderer.setAnimationLoop((now) => {
   }
   ambience.update(dt, t, state.mode === 'finale' && finale ? finale.focus : (state.me ? cars[state.myCar].position : camera.position));
 
-  if (racing && !document.hidden && rawDt < 0.1) {
-    perf.t += rawDt; perf.n++;
-    if (perf.t > 2) {
+  if (racing && !state.paused && rawDt>0 && rawDt<1) {
+    perf.t += Math.min(.16,rawDt); perf.n++;
+    if (perf.t > 1.2 && perf.n>=8) {
       const avg = perf.t / perf.n * 1000;
-      if (avg > 19.5) view.setScale(view.scale - 0.12); else if (avg < 14 && view.scale < 1) view.setScale(view.scale + 0.06);
+      if (avg > 21) view.setScale(view.scale - (avg > 34 ? .2 : .1)); else if (avg < 17.4 && view.scale < 1) view.setScale(view.scale + 0.06);
       perf.t = 0; perf.n = 0;
     }
   }
@@ -1296,6 +1331,10 @@ renderer.setAnimationLoop((now) => {
   view.render(dt);
 });
 
+function hudText(selector,value){
+  const node=$(selector)
+  if(node.textContent!==String(value))node.textContent=value
+}
 function raceFrame(now, dt) {
   const me = state.me, myCar = cars[state.myCar], together = state.gameMode !== 'race';
   const left = state.startAt - now;
@@ -1348,7 +1387,7 @@ function raceFrame(now, dt) {
 
   // --- partner / rival ---
   const r = state.rival;
-  if (r) {
+  if (r && !state.second) {
     const rc = cars[r.id];
     if (state.kind === 'cpu') {
       const gap = r.laps.progress() - me.laps.progress();
@@ -1454,7 +1493,17 @@ function raceFrame(now, dt) {
     if(mine)state.usedTrail=true
     if (Math.random() < dt * 30) particles.emit(c.position.x + Math.sin(c.rotation.y) * 2.2 + (Math.random() - 0.5), c.position.y + 1.2, c.position.z + Math.cos(c.rotation.y) * 2.2 + (Math.random() - 0.5), 0, 0.8, 0, now<c.userData.glow?0xff3478:Math.random() < 0.5 ? trailColor(state.trim) : 0xffe8cd, now<c.userData.glow?1.05:0.75, 0.55,id);
   }
-  overtakeTease(now);
+  if(dialogue&&state.mode==='racing'){
+    const ahead=amAhead()
+    if(state.wasAhead!==undefined&&ahead!==state.wasAhead)state.passAt=now
+    state.wasAhead=ahead
+    if(state.hearts>state.lastCount)state.heartAt=now
+    state.lastCount=state.hearts
+    const topic=now-state.lastCarBump<4200?'bump':now-state.passAt<4000?'pass':
+      now-state.heartAt<4000?'heart':myCar.position.distanceToSquared(cars[r.id].position)<65?'close':'date'
+    dialogue(Math.min(.25,Math.max(dt,(now-(state.talkAt??now))/1000)),topic,!$('#chat-panel').classList.contains('hidden'))
+    state.talkAt=now
+  }else if(!state.second)overtakeTease(now);
 
   // --- network: 15 position updates a second, ping every 2 s ---
   if (state.kind === 'online' && net) {
@@ -1478,23 +1527,23 @@ function raceFrame(now, dt) {
       const [key,n,label]=mission(state.cupDay)
       const done=state[key]>=n
       $('#cup-hud').classList.toggle('achieved',done)
-      $('#cup-hud').textContent=(state.cup?.score??points(state))+' pts · '+(done?'✓ Goal met':Math.min(n,state[key])+'/'+n+' '+label)
+      hudText('#cup-hud',(state.cup?.score??points(state))+' pts · '+(done?'✓ Goal met':Math.min(n,state[key])+'/'+n+' '+label))
     }
     const fraction=me.laps.finished?1:Math.min(.999,Math.max(0,me.laps.progress()/state.laps))
     $('#route-bar').style.transform='scaleX('+fraction+')'
-    $('#percent').textContent=Math.floor(fraction*100)+'%'
-    $('#hud-time').textContent = fmtTime(elapsed);
-    $('#hud-lap').textContent = `${Math.min(me.laps.lap + 1, state.laps)}/${state.laps}`;
+    hudText('#percent',Math.floor(fraction*100)+'%')
+    hudText('#hud-time',fmtTime(elapsed));
+    hudText('#hud-lap',`${Math.min(me.laps.lap + 1, state.laps)}/${state.laps}`);
     const kmh = Math.abs(me.driving.speed) * 3.6;
-    $('#hud-speed').textContent = Math.round(kmh); $('#hud-speed-mini').textContent = Math.round(kmh);
+    hudText('#hud-speed',Math.round(kmh)); hudText('#hud-speed-mini',Math.round(kmh));
     $('#needle').style.transform = `rotate(${-120 + Math.min(kmh / 170, 1) * 240}deg)`;
     $('#gauge-arc').style.strokeDashoffset = String(251 - Math.min(kmh / 170, 1) * 188);
-    if (!together) $('#hud-pos').textContent = amAhead() ? '1st' : '2nd';
+    if (!together) hudText('#hud-pos',amAhead() ? '1st' : '2nd');
     if (together) {
       const score = loveScore();
-      $('#love-fill').style.width = `${score}%`; $('#love-text').textContent = `💞 ${score}%`; $('#love-bonus').textContent = state.loveBonus || '';
+      $('#love-fill').style.width = `${score}%`; hudText('#love-text',`💞 ${score}%`); hudText('#love-bonus',state.loveBonus || '');
     }
-    if (state.kind === 'online' && r) $('#hud-rival').textContent = now - r.lastSeen > 3000 ? `${NAME[r.id]}: connection slow…` : together ? `with ${NAME[r.id]} 💞` : `vs ${NAME[r.id]}`;
+    if (state.kind === 'online' && r) hudText('#hud-rival',state.second ? NAME[r.id]+' finished' : now - r.lastSeen > 3000 ? `${NAME[r.id]}: connection slow…` : together ? `with ${NAME[r.id]} 💞` : `vs ${NAME[r.id]}`);
     $('#wrongway').classList.toggle('hidden', !out.wrongWay || state.mode !== 'racing');
     const meter = $('#drift-meter'), c = out.driftCharge || 0;
     meter.querySelector('i').style.width = `${Math.min(c / 1.8, 1) * 100}%`; meter.classList.toggle('lvl2', c > 1.8);

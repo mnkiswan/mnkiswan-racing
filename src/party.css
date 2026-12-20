@@ -183,3 +183,22 @@
  #select #sprint{font-size:15px;padding:8px}
 }
 #tracks #track-cards{max-width:100%} #tracks{padding-inline:10px}
+#banter,#choice{position:absolute;z-index:6;left:50%;transform:translateX(-50%);top:16%;width:max-content;max-width:min(92vw,390px);padding:7px 12px;color:#fff9ee;background:#321833ed;box-shadow:0 3px 10px #310e3250;border-radius:18px;font:700 17px/1.25 system-ui;text-shadow:none;text-align:center;pointer-events:none}
+#banter b{color:#ffc576;margin-right:8px}
+#banter[data-speaker=Swan] b{color:#ff9fc8}
+#choice button{pointer-events:auto;font:700 14px system-ui;min-height:40px;padding:5px 12px;margin:2px}
+#choice strong{display:block;font-size:15px}
+#choice.small{background:transparent;box-shadow:none;padding:0}
+#choice.small :is(strong,#keep-going){display:none}
+#hud:has(#banner.show) #banter{visibility:hidden}
+@media(max-width:600px) and (orientation:portrait){#banter,#choice{top:max(132px,20%);font-size:15px;max-width:88vw}}
+@media(max-height:480px){#banter,#choice{top:16%;max-width:45vw;padding:4px 7px;font-size:14px}#choice strong{font-size:13px}#choice button{padding:4px 7px;min-height:35px}}
+#hud:has(#choice:not([hidden])) #love-meter{visibility:hidden}
+@media(orientation:portrait) and (max-width:600px){
+ body.touch-ui #hud #minimap{top:auto!important;bottom:calc(178px + var(--sb))!important;width:70px!important;height:70px!important}
+ body.touch-ui #hud #choice{top:119px;padding:4px 8px}
+ body.touch-ui #hud #choice.small{top:125px}
+ body.touch-ui #hud #choice button{margin:1px}
+ body.touch-ui #hud:has(#banter:not([hidden])) #love-meter{visibility:hidden}
+ body:not(.touch-ui) #hud :is(#banter,#choice){top:33%}
+}
