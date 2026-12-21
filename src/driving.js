@@ -132,9 +132,10 @@ export function createDriving(car, track, colliders) {
     set speed(v) { const s = this.speed || 1; vx *= v / s; vz *= v / s; },
     get index() { return index; },
     get steer() { return steer; },
-    place(pos, heading) {
+    place(pos, heading, entrySpeed=0) {
       car.position.copy(pos); car.position.y = pos.y + 0.02; car.rotation.set(0, heading, 0);
-      vx = vz = steer = 0; index = -1; drifting = false; driftCharge = 0; boostTime = 0; stuckTime = 0; prevFwd = 0; spinTime = slipTime = pullTime = 0; slipstream = 0;
+      const v=Math.max(0,Math.min(BOOST_SPEED,entrySpeed))
+      vx=-Math.sin(heading)*v; vz=-Math.cos(heading)*v; steer = 0; index = -1; drifting = false; driftCharge = 0; boostTime = 0; stuckTime = 0; prevFwd = 0; spinTime = slipTime = pullTime = 0; slipstream = 0;
     },
     /** Put the car back on the road at its current spot along the lap, facing forward. */
     respawn() {

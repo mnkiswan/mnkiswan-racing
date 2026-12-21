@@ -1,0 +1,13 @@
+#menu .specials{display:flex;width:100%;gap:9px;align-items:stretch}
+#menu .menu-panel .specials button:is(#quick-play,#winter){flex:1 1 0;min-width:0;font-size:clamp(13px,3.8vw,21px);padding:6px 2px;line-height:1.05;border-radius:18px;white-space:normal}
+#menu .menu-panel .specials #quick-play{background:linear-gradient(#ff6740,#bc104e);border:3px solid #fff5ac;color:white;text-shadow:0 2px #9c2246;box-shadow:0 4px #881442,0 0 0 2px #f39729}
+#menu .specials small{display:block;margin:3px 0 0;font-size:.7em;color:#fff5b6}
+#loader-text{white-space:pre-line;line-height:1.25}
+@media(max-height:510px){#menu .menu-panel .specials button:is(#quick-play,#winter){padding:3px;font-size:15px}#menu .specials small{margin:0}}
+#menu .specials{max-width:525px;align-self:center}
+#tour-poster{display:none}
+#loader.itinerary .panel{width:min(94vw,480px);padding:12px;background:linear-gradient(#fff7da,#ffdaba);color:#842145;text-align:center}
+#loader.itinerary #tour-poster{display:block;border-radius:18px;overflow:hidden}
+#tour-poster svg{display:block;width:100%;height:min(30vw,27dvh,160px)}
+#loader.itinerary #loader-text{font:600 clamp(16px,4.6vw,23px)/1.32 Fredoka,system-ui;margin:9px 0;color:#802044;text-shadow:none}
+#loader.itinerary .spinner{display:none}

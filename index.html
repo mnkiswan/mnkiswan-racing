@@ -24,9 +24,9 @@
       <h1 class="logo">MNKISWAN <span>a love race</span></h1>
       <p class="couple-line" id="couple-line">Mnki ♥ Swan</p>
     </div>
-    <div class="panel menu-panel"><span class="version">v1.14.7</span>
+    <div class="panel menu-panel"><span class="version">v1.15.0</span>
       <button id="gift-box" hidden><span>🎁</span><strong></strong></button><div id="gift-note" role="status" hidden></div>
-      <button id="winter">🎄 Christmas Chaos <small>Smash &amp; score →</small></button>
+      <div class="specials"><button id="quick-play" data-sfx>⚡ Quick Play<small>15 tracks · 1 lap each</small></button><button id="winter">🎄 Christmas Chaos<small>Smash &amp; score →</small></button></div>
       <button id="tracker" aria-haspopup="dialog"><b id="my-level"></b><span class="progress-copy"><span id="my-next"></span><span class="steps" id="home-xp" role="img"></span></span><strong id="my-hearts"></strong><span aria-hidden="true">›</span></button>
       <div class="pair-tools"><button id="couple-progress">💞 Couple progress</button><label id="solo-switch"><input type="checkbox" id="solo-open"> Online · Allow race invites</label></div>
       <button class="big hidden" id="btn-reunite" data-sfx>💞 Race together again</button>
@@ -259,7 +259,7 @@
     </div>
   </section>
 
-  <div id="loader" class="screen dim hidden"><div class="panel"><h2 id="loader-text">Loading…</h2><div class="spinner"></div></div></div>
+  <div id="loader" class="screen dim hidden"><div class="panel"><div id="tour-poster"></div><h2 id="loader-text">Loading…</h2><div class="spinner"></div></div></div>
   <div id="error" class="toast hidden"></div>
 
   <!-- In-race HUD -->

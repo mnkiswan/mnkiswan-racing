@@ -283,3 +283,8 @@ if(bridge.social?.isRateSupported){
 refresh()
 restorePaid()
 export const suggestDate=(current,forecast=false)=>planDate(p,Object.keys(TRACKS),current,forecast)
+
+// The last map uses the usual finish receipt. Earlier maps bank immediately.
+export function bankQuickHearts(count){
+  if(count>0){p.wallet+=count;save()}
+}
